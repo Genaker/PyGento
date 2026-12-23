@@ -10,7 +10,6 @@ from typing import Dict, List, Any
 
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker, selectinload
-from sqlalchemy.dialects import mysql
 # Enable SQLAlchemy logging to stdout
 logging.basicConfig()
 logging.getLogger('sqlalchemy.engine').setLevel(logging.INFO)
@@ -50,13 +49,15 @@ class TestCli:
         print("-" * 80)
         
         try:
-            admins = self.session.query(AdminUser).limit(limit).all()
+            admins = self.session.query(AdminUser).order_by(AdminUser.user_id).limit(limit).all()
             for i, admin in enumerate(admins, 1):
                 print(f"{i}. {admin.firstname} {admin.lastname} ({admin.username})")
                 print(f"   Email: {admin.email}")
                 print(f"   Created: {admin.created}")
                 print("-" * 80)
         except Exception as e:
+            # On Postgres an error ends the transaction, start a new one
+            self.session.rollback()
             print(f"Error fetching admin users: {e}")
     
     def list_products(self, limit: int = 5, with_attributes: bool = False, store_id: int = None) -> None:
@@ -80,6 +81,7 @@ class TestCli:
                     attr_load_end = time.perf_counter()
                     print(f"[DEBUG] Attribute code loading took {attr_load_end - attr_load_start:.4f} seconds")
                 except Exception as e:
+                    self.session.rollback()
                     print(f"Warning: Could not load attribute codes: {e}")
                 # No eager loading for dynamic attribute relationships (varchar, int, text, decimal, datetime, gallery)
 # Only load attribute codes eagerly above; attribute values are accessed via dynamic relationships per product.
@@ -87,7 +89,7 @@ class TestCli:
             query_build_end = time.perf_counter()
             print(f"[DEBUG] Query build took {query_build_end - step_start:.4f} seconds")
             step_start = time.perf_counter()
-            final_query = query.limit(limit)
+            final_query = query.order_by(Product.entity_id).limit(limit)
             products = final_query.all()
             query_exec_end = time.perf_counter()
             print(f"[DEBUG] Product query execution took {query_exec_end - step_start:.4f} seconds")
@@ -110,7 +112,7 @@ class TestCli:
                             if attr_type != 'gallery':
                                 sid = store_id if store_id is not None else 0
                                 attr_query = getattr(product, attr_type).filter_by(store_id=sid)
-                                compiled_sql = attr_query.statement.compile(dialect=mysql.dialect(), compile_kwargs={"literal_binds": True})
+                                compiled_sql = attr_query.statement.compile(dialect=self.engine.dialect, compile_kwargs={"literal_binds": True})
                                 print(f"[DEBUG SQL] {compiled_sql}")
                                 attr_list = attr_query.all()
                             else:

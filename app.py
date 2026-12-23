@@ -62,7 +62,7 @@ def home(request: Request):
         featured_category_id = conn.execute(
             select(category_product_table.c.category_id)
             .group_by(category_product_table.c.category_id)
-            .order_by(func.count().desc())
+            .order_by(func.count().desc(), category_product_table.c.category_id)
             .limit(1)
         ).scalar()
 
@@ -104,7 +104,7 @@ def category(request: Request, category_id: int, page: int = 1):
             for row in conn.execute(
                 select(category_product_table.c.product_id)
                 .where(category_product_table.c.category_id == category_id)
-                .order_by(category_product_table.c.position)
+                .order_by(category_product_table.c.position, category_product_table.c.product_id)
                 .offset((page - 1) * PER_PAGE)
                 .limit(PER_PAGE)
             )

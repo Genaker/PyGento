@@ -122,7 +122,7 @@ def list_products(
             )
 
     query_start = time.perf_counter()
-    products = query.limit(limit).all()
+    products = query.order_by(Product.entity_id).limit(limit).all()
     query_exec_time = (time.perf_counter() - query_start) * 1000  # Convert to ms
 
     product_list = []
