@@ -1,5 +1,10 @@
 # PyGento
 
+Python models (SQLAlchemy), a JSON API, a storefront and a product importer for
+the Magento 2 database, without PHP.
+
+**Works with MySQL, MariaDB and [Postgres](#postgres--postgento).**
+
 ## FastAPI HTTP API Usage
 
 PyGento provides a FastAPI-based HTTP API for product and attribute queries (see `test_fastapi.py`).
@@ -113,7 +118,27 @@ PyGento is built on top of SQLAlchemy, providing a clean, Pythonic interface to 
 
 PyGento also works with a Magento database on Postgres, made by PostGento
 (Magento Open Source with Postgres instead of MySQL). MySQL/MariaDB stays the
-default. The settings in `.env`:
+default.
+
+### Start Postgres
+
+Any Postgres 16 or newer will do. To start one in Docker:
+
+```bash
+docker run -d --name magento-postgres \
+  -e POSTGRES_USER=magento -e POSTGRES_PASSWORD=magento -e POSTGRES_DB=magento \
+  -p 127.0.0.1:5432:5432 -v magento-postgres:/var/lib/postgresql postgres:18-alpine
+
+docker exec magento-postgres pg_isready -U magento   # "accepting connections"
+```
+
+The database is empty now. Magento creates its tables there when you install it with
+[PostGento](https://github.com/Genaker/postgento), the module that runs Magento on Postgres. If you already have such
+a store, skip this step and use its address.
+
+### Connect PyGento
+
+The settings in `.env`:
 
 ```ini
 DB_DRIVER=postgres
@@ -129,6 +154,13 @@ MAGENTO_EDITION=community
 is 3306 or 5432. `DB_CHARSET` is only used for MySQL. In Magento's
 `app/etc/env.php` the port is a part of the host (`db:5432`); here they are two
 settings.
+
+```bash
+pip install -r requirements.txt   # includes psycopg2, the Postgres driver
+uvicorn app:app --reload          # http://localhost:8000
+```
+
+### What is the same and what is not
 
 The models, the storefront (`app.py`), the JSON API (`test_fastapi.py`) and the
 importer are the same for both databases. The few differences are in
@@ -352,6 +384,12 @@ Python is much more expressive than Magento, and if you restrict yourself to one
 from sqlalchemy import create_engine
 engine = create_engine('mysql+pymysql://root:******@127.0.0.1/magento2')
 engine.connect()
+```
+
+The same for Postgres:
+
+```
+engine = create_engine('postgresql+psycopg2://magento:******@127.0.0.1:5432/magento')
 ```
 
 To make it simple, we configure it to JSON and use it, and read config.json or YML from the original config
