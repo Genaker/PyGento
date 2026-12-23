@@ -12,6 +12,9 @@ transaction per table, one multi-row `INSERT ... ON DUPLICATE KEY UPDATE`
 per batch via SQLAlchemy Core's MySQL-dialect `insert().on_duplicate_key_update()`.
 Never a per-row ORM model save.
 
+On Postgres the ids come from `RETURNING` and the upsert is
+`INSERT ... ON CONFLICT DO UPDATE`; both versions are in utils/dialect.py.
+
 Usage:
     python import_products.py products.csv --batch-size 500
 """
@@ -20,8 +23,8 @@ import csv
 import time
 
 from sqlalchemy import create_engine, select, text
-from sqlalchemy.dialects.mysql import insert as mysql_insert
 
+from utils import dialect
 from utils.database import db_connection
 
 VALUE_TABLES = {
@@ -63,9 +66,8 @@ def lookup_existing_skus(conn, entity_table, skus, batch_size):
 
 
 def insert_new_products(conn, entity_table, entries, attribute_set_id, batch_size):
-    """Bulk-inserts new entities, relying on MySQL/InnoDB's consecutive-
-    auto-increment-lock guarantee for a multi-row insert -- the same trick
-    every other importer in this project's benchmark family uses.
+    """Bulk-inserts new entities, one multi-row insert per chunk; see
+    dialect.insert_with_ids() for how the new ids are found.
 
     entries: list of (sku, type_id) tuples.
     Returns sku -> entity_id for the newly created rows.
@@ -73,10 +75,7 @@ def insert_new_products(conn, entity_table, entries, attribute_set_id, batch_siz
     sku_to_id = {}
     for chunk in chunked(entries, batch_size):
         rows = [{"attribute_set_id": attribute_set_id, "type_id": type_id, "sku": sku} for sku, type_id in chunk]
-        result = conn.execute(entity_table.insert(), rows)
-        first_id = result.lastrowid
-        for i, (sku, _type_id) in enumerate(chunk):
-            sku_to_id[sku] = first_id + i
+        sku_to_id.update(dialect.insert_with_ids(conn, entity_table, rows, "entity_id", "sku"))
     return sku_to_id
 
 
@@ -84,17 +83,15 @@ def upsert_eav_table(conn, table, rows, batch_size):
     """Batched upsert into one of the 5 EAV value tables: one explicit
     transaction wrapping every chunk (the same fix this project's Go and
     Rust importers both needed for per-chunk-autocommit overhead), one
-    multi-row `INSERT ... ON DUPLICATE KEY UPDATE` per chunk via
-    SQLAlchemy's MySQL-dialect upsert construct -- not a hand-written SQL
-    string, and not a per-row ORM save.
+    multi-row upsert statement per chunk via SQLAlchemy's upsert construct
+    for the database in use -- not a hand-written SQL string, and not a
+    per-row ORM save.
     """
     if not rows:
         return
     with conn.begin():
         for chunk in chunked(rows, batch_size):
-            stmt = mysql_insert(table).values(chunk)
-            stmt = stmt.on_duplicate_key_update(value=stmt.inserted.value)
-            conn.execute(stmt)
+            dialect.upsert(conn, table, chunk, ("entity_id", "attribute_id", "store_id"), "value")
 
 
 def main():
