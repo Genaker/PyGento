@@ -1,5 +1,7 @@
 # PyGento
 
+[![Tests](https://github.com/Genaker/PyGento/actions/workflows/tests.yml/badge.svg)](https://github.com/Genaker/PyGento/actions/workflows/tests.yml)
+
 Python models (SQLAlchemy), a JSON API, a storefront and a product importer for
 the Magento 2 database, without PHP.
 
@@ -293,6 +295,10 @@ session.close()
 pip install -r requirements.txt   # includes pytest and httpx now
 pytest
 ```
+
+GitHub runs all tests for every push and pull request (`.github/workflows/tests.yml`): on MySQL 8.4, on Postgres 18, and a
+comparison of both, with the same Magento demo store in each. The store can be downloaded for tests on your computer:
+[demo-store](https://github.com/Genaker/postgento/releases/tag/demo-store).
 
 17 tests in `tests/`, against the real database (MySQL or Postgres, see
 `DB_DRIVER`), skipping gracefully

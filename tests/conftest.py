@@ -1,9 +1,8 @@
 """
 Shared pytest fixtures. Every test that touches the database calls
 `skip_unless_db_reachable()` first and skips rather than fails if it isn't
-reachable -- there's no disposable schema here to spin up in CI, this
-project reads a real Magento database, same convention GoGento's,
-gogento-rust's, and laragento's own DB-touching tests all use.
+reachable. On GitHub (.github/workflows/tests.yml) they get a demo store, and
+a skipped one is a failure there.
 """
 import os
 import sys
@@ -23,6 +22,7 @@ def engine():
 
 @pytest.fixture(scope="session")
 def metadata(engine):
+    skip_unless_db_reachable(engine)
     md = MetaData()
     md.reflect(
         bind=engine,
