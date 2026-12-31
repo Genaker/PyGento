@@ -58,10 +58,10 @@ products = magento.products.load(found["ids"], store, parts={"attributes": ["nam
 
 The same question to Magento (its open source build Mage-OS, on MySQL) and to PyGento, without any cache of whole
 answers. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8
-processes, PyGento with 8 workers. The time is the median of 11 requests, the servers taking turns; then 8 clients at
+processes, PyGento with 8 workers. The time is the median of 11 requests, the servers taking turns. "Requests per second": how many the server answers in a second while 8 clients ask at
 once. Every answer was compared, there was no difference.
 
-| MySQL 8.4 | Magento | PyGento | | Magento, 8 clients | PyGento, 8 clients |
+| MySQL 8.4 | Magento | PyGento | | Magento, requests per second | PyGento, requests per second |
 |---|---|---|---|---|---|
 | Product page with everything | 208 ms | 29 ms | 7x | 24/s | 156/s |
 | 24 products | 106 ms | 17 ms | 6x | 45/s | 189/s |
@@ -70,7 +70,7 @@ once. Every answer was compared, there was no difference.
 | Search with filters | 183 ms | 31 ms | 6x | 19/s | 95/s |
 | Menu | 43 ms | 10 ms | 4x | 122/s | 539/s |
 
-| PyGento on Postgres | | 8 clients |
+| PyGento on Postgres | | Requests per second |
 |---|---|---|
 | Product page with everything | 26 ms | 149/s |
 | 24 products | 17 ms | 235/s |
@@ -215,9 +215,9 @@ ours, everything else stays. Colors, corners and the font are variables at the t
 
 The same page from Magento's own Luma theme (the open source build Mage-OS, on MySQL) and from PyGento. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8
 processes and without full page cache, PyGento with 8 workers and no page cache either. The time is the median of 11
-requests, the servers taking turns; then 8 clients at once.
+requests, the servers taking turns. "Pages per second": how many pages the server sends in a second while 8 visitors ask at once.
 
-| MySQL 8.4 | Luma | PyGento | | Luma, 8 clients | PyGento, 8 clients | Luma HTML | PyGento HTML |
+| MySQL 8.4 | Luma | PyGento | | Luma, pages per second | PyGento, pages per second | Luma HTML | PyGento HTML |
 |---|---|---|---|---|---|---|---|
 | Home page | 56 ms | 13 ms | 4x | 95/s | 317/s | 108 KB | 6 KB |
 | Category, 12 products and filters | 202 ms | 25 ms | 8x | 23/s | 151/s | 241 KB | 19 KB |
@@ -226,7 +226,7 @@ requests, the servers taking turns; then 8 clients at once.
 | Search | 221 ms | 34 ms | 7x | 18/s | 116/s | 184 KB | 26 KB |
 | CMS page | 53 ms | 4 ms | 14x | 102/s | 1316/s | 35 KB | 3 KB |
 
-| PyGento on Postgres | | 8 clients |
+| PyGento on Postgres | | Pages per second |
 |---|---|---|
 | Home page | 11 ms | 345/s |
 | Category, 12 products and filters | 20 ms | 182/s |
