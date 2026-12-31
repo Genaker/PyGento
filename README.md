@@ -56,27 +56,28 @@ products = magento.products.load(found["ids"], store, parts={"attributes": ["nam
 
 ### Performance
 
-The same question to Magento (its open source build Mage-OS; for Postgres with PostGento) and to PyGento, without any cache
-of whole answers. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8 processes, PyGento with 8 workers. The time is the
-median of 11 requests, the servers taking turns; then 8 clients at once. Every answer was compared, there was no difference.
+The same question to Magento (its open source build Mage-OS, on MySQL) and to PyGento, without any cache of whole
+answers. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8
+processes, PyGento with 8 workers. The time is the median of 11 requests, the servers taking turns; then 8 clients at
+once. Every answer was compared, there was no difference.
 
 | MySQL 8.4 | Magento | PyGento | | Magento, 8 clients | PyGento, 8 clients |
 |---|---|---|---|---|---|
-| Product page with everything | 199 ms | 33 ms | 6x | 24/s | 134/s |
-| 24 products | 103 ms | 19 ms | 5x | 43/s | 164/s |
-| 24 products and all filters | 230 ms | 32 ms | 7x | 16/s | 87/s |
-| 24 products with their 360 variants | 379 ms | 105 ms | 4x | 12/s | 29/s |
-| Search with filters | 198 ms | 44 ms | 5x | 22/s | 97/s |
-| Menu | 43 ms | 11 ms | 4x | 120/s | 437/s |
+| Product page with everything | 208 ms | 29 ms | 7x | 24/s | 156/s |
+| 24 products | 106 ms | 17 ms | 6x | 45/s | 189/s |
+| 24 products and all filters | 242 ms | 30 ms | 8x | 17/s | 96/s |
+| 24 products with their 360 variants | 380 ms | 99 ms | 4x | 11/s | 33/s |
+| Search with filters | 183 ms | 31 ms | 6x | 19/s | 95/s |
+| Menu | 43 ms | 10 ms | 4x | 122/s | 539/s |
 
-| Postgres | Magento | PyGento | | Magento, 8 clients | PyGento, 8 clients |
-|---|---|---|---|---|---|
-| Product page with everything | 220 ms | 34 ms | 7x | 23/s | 132/s |
-| 24 products | 123 ms | 18 ms | 7x | 38/s | 225/s |
-| 24 products and all filters | 240 ms | 28 ms | 9x | 17/s | 118/s |
-| 24 products with their 360 variants | 382 ms | 90 ms | 4x | 11/s | 35/s |
-| Search with filters | 192 ms | 32 ms | 6x | 21/s | 102/s |
-| Menu | 54 ms | 9 ms | 6x | 97/s | 592/s |
+| PyGento on Postgres | | 8 clients |
+|---|---|---|
+| Product page with everything | 26 ms | 149/s |
+| 24 products | 17 ms | 235/s |
+| 24 products and all filters | 24 ms | 155/s |
+| 24 products with their 360 variants | 85 ms | 45/s |
+| Search with filters | 26 ms | 132/s |
+| Menu | 7 ms | 641/s |
 
 Why it is fast, and what to keep in mind:
 
@@ -218,34 +219,21 @@ requests, the servers taking turns; then 8 clients at once.
 
 | MySQL 8.4 | Luma | PyGento | | Luma, 8 clients | PyGento, 8 clients | Luma HTML | PyGento HTML |
 |---|---|---|---|---|---|---|---|
-| Home page | 56 ms | 15 ms | 4x | 92/s | 179/s | 108 KB | 6 KB |
-| Category, 12 products and filters | 195 ms | 33 ms | 6x | 18/s | 104/s | 241 KB | 19 KB |
-| Category with a filter | 298 ms | 33 ms | 9x | 15/s | 107/s | 241 KB | 18 KB |
-| Configurable product | 134 ms | 32 ms | 4x | 39/s | 129/s | 105 KB | 13 KB |
-| Search | 236 ms | 36 ms | 7x | 19/s | 72/s | 184 KB | 26 KB |
-| CMS page | 56 ms | 5 ms | 11x | 103/s | 1022/s | 35 KB | 3 KB |
+| Home page | 56 ms | 13 ms | 4x | 95/s | 317/s | 108 KB | 6 KB |
+| Category, 12 products and filters | 202 ms | 25 ms | 8x | 23/s | 151/s | 241 KB | 19 KB |
+| Category with a filter | 315 ms | 26 ms | 12x | 16/s | 155/s | 241 KB | 18 KB |
+| Configurable product | 135 ms | 25 ms | 5x | 37/s | 199/s | 105 KB | 13 KB |
+| Search | 221 ms | 34 ms | 7x | 18/s | 116/s | 184 KB | 26 KB |
+| CMS page | 53 ms | 4 ms | 14x | 102/s | 1316/s | 35 KB | 3 KB |
 
 | PyGento on Postgres | | 8 clients |
 |---|---|---|
-| Home page | 13 ms | 303/s |
-| Category, 12 products and filters | 29 ms | 144/s |
-| Category with a filter | 25 ms | 139/s |
-| Configurable product | 32 ms | 172/s |
-| Search | 34 ms | 124/s |
-| CMS page | 4 ms | 1081/s |
-
-The two tables above were measured before the library moved to SQLAlchemy 2 and psycopg 3. That move, queries sent
-straight to the driver and reading nothing twice made the same pages faster (inside one worker, median of 60 requests,
-the same HTML byte for byte):
-
-| | MySQL before | MySQL now | Postgres before | Postgres now |
-|---|---|---|---|---|
-| Home page | 16 ms | 14 ms | 14 ms | 11 ms |
-| Category, 12 products and filters | 32 ms | 26 ms | 25 ms | 19 ms |
-| Category with a filter | 32 ms | 26 ms | 25 ms | 19 ms |
-| Configurable product | 28 ms | 23 ms | 25 ms | 14 ms |
-| Search | 39 ms | 29 ms | 32 ms | 22 ms |
-| CMS page | 5 ms | 5 ms | 5 ms | 4 ms |
+| Home page | 11 ms | 345/s |
+| Category, 12 products and filters | 20 ms | 182/s |
+| Category with a filter | 19 ms | 196/s |
+| Configurable product | 25 ms | 224/s |
+| Search | 22 ms | 154/s |
+| CMS page | 4 ms | 1293/s |
 
 What to keep in mind:
 
