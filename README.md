@@ -428,7 +428,8 @@ The models, the storefront (`app.py`), the JSON API (`test_fastapi.py`) and the
 importer are the same for both databases. The few differences are in
 `utils/dialect.py`: `INSERT ... ON CONFLICT DO UPDATE` instead of
 `ON DUPLICATE KEY UPDATE`, new ids from `RETURNING`, and the `citext` type of
-SKUs and emails.
+SKUs and emails: in the models these 15 columns are `CaseInsensitive(64)`, so `Product.sku == "24-mb01"` finds
+`24-MB01` on Postgres as it does on MySQL.
 
 `tests/test_postgres.py` compares the two: every model reads its first row on
 both, 36 models (products, categories, stock, prices, orders, customers, ...)

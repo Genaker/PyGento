@@ -3,6 +3,7 @@ from sqlalchemy import Column, DECIMAL, Date, DateTime, ForeignKey, Index, Strin
 from sqlalchemy.dialects.mysql import INTEGER, SMALLINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -15,7 +16,7 @@ class CatalogProductEntity(Base):
     entity_id = Column(INTEGER(10), primary_key=True, comment='Entity ID')
     attribute_set_id = Column(SMALLINT(5), nullable=False, index=True, server_default=text("0"), comment='Attribute Set ID')
     type_id = Column(String(32), nullable=False, server_default=text("'simple'"), comment='Type ID')
-    sku = Column(String(64), index=True, comment='SKU')
+    sku = Column(CaseInsensitive(64), index=True, comment='SKU')
     has_options = Column(SMALLINT(6), nullable=False, server_default=text("0"), comment='Has Options')
     required_options = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Required Options')
     created_at = Column(TIMESTAMP, nullable=False, server_default=text("current_timestamp()"), comment='Creation Time')
@@ -125,7 +126,7 @@ class CustomerEntity(Base):
 
     entity_id = Column(INTEGER(10), primary_key=True, comment='Entity ID')
     website_id = Column(ForeignKey('store_website.website_id', ondelete='SET NULL'), index=True, comment='Website ID')
-    email = Column(String(255), comment='Email')
+    email = Column(CaseInsensitive(255), comment='Email')
     group_id = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Group ID')
     increment_id = Column(String(50), comment='Increment ID')
     store_id = Column(ForeignKey('store.store_id', ondelete='SET NULL'), index=True, server_default=text("0"), comment='Store ID')
@@ -291,7 +292,7 @@ class SalesOrder(Base):
     increment_id = Column(String(32), comment='Increment ID')
     applied_rule_ids = Column(String(128), comment='Applied Rule Ids')
     base_currency_code = Column(String(3), comment='Base Currency Code')
-    customer_email = Column(String(128), comment='Customer Email')
+    customer_email = Column(CaseInsensitive(128), comment='Customer Email')
     customer_firstname = Column(String(128), comment='Customer Firstname')
     customer_lastname = Column(String(128), comment='Customer Lastname')
     customer_middlename = Column(String(128), comment='Customer Middlename')

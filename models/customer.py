@@ -3,6 +3,7 @@ from sqlalchemy import Column, DECIMAL, Date, DateTime, ForeignKey, Index, Strin
 from sqlalchemy.dialects.mysql import BIGINT, INTEGER, SMALLINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -47,7 +48,7 @@ class CustomerGroup(Base):
     __table_args__ = {'comment': 'Customer Group'}
 
     customer_group_id = Column(INTEGER(10), primary_key=True)
-    customer_group_code = Column(String(32), nullable=False, comment='Customer Group Code')
+    customer_group_code = Column(CaseInsensitive(32), nullable=False, comment='Customer Group Code')
     tax_class_id = Column(INTEGER(10), nullable=False, server_default=text("0"), comment='Tax Class ID')
 
 
@@ -218,7 +219,7 @@ class CustomerEntity(Base):
 
     entity_id = Column(INTEGER(10), primary_key=True, comment='Entity ID')
     website_id = Column(ForeignKey('store_website.website_id', ondelete='SET NULL'), index=True, comment='Website ID')
-    email = Column(String(255), comment='Email')
+    email = Column(CaseInsensitive(255), comment='Email')
     group_id = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Group ID')
     increment_id = Column(String(50), comment='Increment ID')
     store_id = Column(ForeignKey('store.store_id', ondelete='SET NULL'), index=True, server_default=text("0"), comment='Store ID')

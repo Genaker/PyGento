@@ -3,6 +3,7 @@ from sqlalchemy import Column, DECIMAL, Date, ForeignKey, Index, String, Table, 
 from sqlalchemy.dialects.mysql import INTEGER, MEDIUMTEXT, SMALLINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -128,7 +129,7 @@ class CustomerGroup(Base):
     __table_args__ = {'comment': 'Customer Group'}
 
     customer_group_id = Column(INTEGER(10), primary_key=True)
-    customer_group_code = Column(String(32), nullable=False, comment='Customer Group Code')
+    customer_group_code = Column(CaseInsensitive(32), nullable=False, comment='Customer Group Code')
     tax_class_id = Column(INTEGER(10), nullable=False, server_default=text("0"), comment='Tax Class ID')
 
     rules = relationship('Catalogrule', secondary='catalogrule_customer_group')

@@ -3,6 +3,7 @@ from sqlalchemy import Column, Date, DateTime, ForeignKey, Index, String, TIMEST
 from sqlalchemy.dialects.mysql import INTEGER, SMALLINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -62,7 +63,7 @@ class CustomerEntity(Base):
 
     entity_id = Column(INTEGER(10), primary_key=True, comment='Entity ID')
     website_id = Column(ForeignKey('store_website.website_id', ondelete='SET NULL'), index=True, comment='Website ID')
-    email = Column(String(255), comment='Email')
+    email = Column(CaseInsensitive(255), comment='Email')
     group_id = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Group ID')
     increment_id = Column(String(50), comment='Increment ID')
     store_id = Column(ForeignKey('store.store_id', ondelete='SET NULL'), index=True, server_default=text("0"), comment='Store ID')

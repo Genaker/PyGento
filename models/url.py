@@ -2,6 +2,7 @@
 from sqlalchemy import Column, Index, String, text
 from sqlalchemy.dialects.mysql import INTEGER, SMALLINT
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -18,7 +19,7 @@ class UrlRewrite(Base):
     url_rewrite_id = Column(INTEGER(10), primary_key=True, comment='Rewrite ID')
     entity_type = Column(String(32), nullable=False, comment='Entity type code')
     entity_id = Column(INTEGER(10), nullable=False, index=True, comment='Entity ID')
-    request_path = Column(String(255), comment='Request Path')
+    request_path = Column(CaseInsensitive(255), comment='Request Path')
     target_path = Column(String(255), index=True, comment='Target Path')
     redirect_type = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Redirect Type')
     store_id = Column(SMALLINT(5), nullable=False, comment='Store ID')

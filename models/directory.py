@@ -3,6 +3,7 @@ from sqlalchemy import Column, DECIMAL, ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.mysql import INTEGER
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -36,8 +37,8 @@ class DirectoryCountryRegion(Base):
 
     region_id = Column(INTEGER(10), primary_key=True, comment='Region ID')
     country_id = Column(String(4), nullable=False, index=True, server_default=text("'0'"), comment='Country ID in ISO-2')
-    code = Column(String(32), comment='Region code')
-    default_name = Column(String(255), comment='Region Name')
+    code = Column(CaseInsensitive(32), comment='Region code')
+    default_name = Column(CaseInsensitive(255), comment='Region Name')
 
 
 class DirectoryCurrencyRate(Base):
@@ -55,6 +56,6 @@ class DirectoryCountryRegionName(Base):
 
     locale = Column(String(8), primary_key=True, nullable=False, comment='Locale')
     region_id = Column(ForeignKey('directory_country_region.region_id', ondelete='CASCADE'), primary_key=True, nullable=False, index=True, server_default=text("0"), comment='Region ID')
-    name = Column(String(255), comment='Region Name')
+    name = Column(CaseInsensitive(255), comment='Region Name')
 
     region = relationship('DirectoryCountryRegion')

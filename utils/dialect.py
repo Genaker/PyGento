@@ -7,16 +7,18 @@ rows that exist already, and the ids of rows that were just inserted.
 """
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from sqlalchemy import Integer
+from sqlalchemy import Integer, String
 from sqlalchemy.dialects.mysql import insert as mysql_insert
-from sqlalchemy.dialects.postgresql import TEXT
+from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
-from sqlalchemy.dialects.postgresql.base import ischema_names
 
-# PostGento keeps SKUs, emails and similar columns in citext, a text type that
-# ignores case like MySQL does. SQLAlchemy 1.4 does not know it when it reads
-# the columns of a table.
-ischema_names.setdefault("citext", TEXT)
+def CaseInsensitive(length):
+    """The type of a column whose text ignores case: a SKU, an email, an identifier.
+
+    MySQL compares every text that way. PostGento keeps these columns in citext, and psycopg 3 has to be told so:
+    a value sent as plain text is compared letter by letter, and "24-mb01" would not find "24-MB01".
+    """
+    return String(length).with_variant(CITEXT(), "postgresql")
 
 
 def is_postgres(conn):

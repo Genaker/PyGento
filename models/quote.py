@@ -3,6 +3,7 @@ from sqlalchemy import Column, DECIMAL, DateTime, ForeignKey, Index, String, TIM
 from sqlalchemy.dialects.mysql import INTEGER, SMALLINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -82,7 +83,7 @@ class Quote(Base):
     customer_id = Column(INTEGER(10), comment='Customer ID')
     customer_tax_class_id = Column(INTEGER(10), comment='Customer Tax Class ID')
     customer_group_id = Column(INTEGER(10), server_default=text("0"), comment='Customer Group ID')
-    customer_email = Column(String(255), comment='Customer Email')
+    customer_email = Column(CaseInsensitive(255), comment='Customer Email')
     customer_prefix = Column(String(40), comment='Customer Prefix')
     customer_firstname = Column(String(255), comment='Customer Firstname')
     customer_middlename = Column(String(40), comment='Customer Middlename')

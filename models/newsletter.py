@@ -3,6 +3,7 @@ from sqlalchemy import Column, ForeignKey, Index, String, TIMESTAMP, Table, Text
 from sqlalchemy.dialects.mysql import INTEGER, SMALLINT, TINYINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -107,7 +108,7 @@ class NewsletterSubscriber(Base):
     store_id = Column(ForeignKey('store.store_id', ondelete='SET NULL'), index=True, server_default=text("0"), comment='Store ID')
     change_status_at = Column(TIMESTAMP, comment='Change Status At')
     customer_id = Column(INTEGER(10), nullable=False, index=True, server_default=text("0"), comment='Customer ID')
-    subscriber_email = Column(String(150), index=True, comment='Subscriber Email')
+    subscriber_email = Column(CaseInsensitive(150), index=True, comment='Subscriber Email')
     subscriber_status = Column(INTEGER(11), nullable=False, server_default=text("0"), comment='Subscriber Status')
     subscriber_confirm_code = Column(String(32), server_default=text("'NULL'"), comment='Subscriber Confirm Code')
 

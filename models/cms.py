@@ -3,6 +3,7 @@ from sqlalchemy import Column, Date, ForeignKey, Index, String, TIMESTAMP, Table
 from sqlalchemy.dialects.mysql import INTEGER, MEDIUMTEXT, SMALLINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -17,7 +18,7 @@ class CmsBlock(Base):
 
     block_id = Column(SMALLINT(6), primary_key=True, comment='Entity ID')
     title = Column(String(255), nullable=False, comment='Block Title')
-    identifier = Column(String(255), nullable=False, comment='Block String Identifier')
+    identifier = Column(CaseInsensitive(255), nullable=False, comment='Block String Identifier')
     content = Column(MEDIUMTEXT, comment='Block Content')
     creation_time = Column(TIMESTAMP, nullable=False, server_default=text("current_timestamp()"), comment='Block Creation Time')
     update_time = Column(TIMESTAMP, nullable=False, server_default=text("current_timestamp() ON UPDATE current_timestamp()"), comment='Block Modification Time')
@@ -38,7 +39,7 @@ class CmsPage(Base):
     page_layout = Column(String(255), comment='Page Layout')
     meta_keywords = Column(Text, comment='Page Meta Keywords')
     meta_description = Column(Text, comment='Page Meta Description')
-    identifier = Column(String(100), index=True, comment='Page String Identifier')
+    identifier = Column(CaseInsensitive(100), index=True, comment='Page String Identifier')
     content_heading = Column(String(255), comment='Page Content Heading')
     content = Column(MEDIUMTEXT, comment='Page Content')
     creation_time = Column(TIMESTAMP, nullable=False, server_default=text("current_timestamp()"), comment='Page Creation Time')

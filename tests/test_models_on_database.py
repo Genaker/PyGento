@@ -138,6 +138,34 @@ def test_the_values_of_many_products_load_together(session, engine):
     assert len(queries) == 6, "the products and one query for each of the five value tables"
 
 
+def test_a_sku_and_an_email_are_found_in_any_case(session):
+    from models.catalog import CatalogProductEntity as Product
+    from models.customer import CustomerEntity as Customer
+
+    sku = next(sku for (sku,) in session.query(Product.sku).order_by(Product.entity_id) if sku.lower() != sku)
+    email = session.query(Customer.email).order_by(Customer.entity_id).first()[0]
+
+    assert session.query(Product).filter(Product.sku == sku.lower()).one().sku == sku
+    assert [product.sku for product in session.query(Product).filter(Product.sku.in_([sku.lower()]))] == [sku]
+    assert session.query(Customer).filter(Customer.email == email.upper()).count() == 1
+
+
+def test_every_column_that_ignores_case_in_postgres_does_so_in_its_model(stored, engine):
+    if engine.dialect.name != "postgresql":
+        pytest.skip("Postgres only")
+    from sqlalchemy import text
+    from sqlalchemy.dialects.postgresql import CITEXT
+
+    with engine.connect() as connection:
+        rows = connection.execute(text("SELECT table_name, column_name FROM information_schema.columns WHERE udt_name = 'citext'"))
+        in_database = {tuple(row) for row in rows}
+    plain = sorted({(model.__table__.name, column.name) for model in stored for column in model.__table__.columns
+                    if (model.__table__.name, column.name) in in_database
+                    and not isinstance(column.type.dialect_impl(engine.dialect), CITEXT)})  # fmt: skip
+
+    assert in_database and plain == []
+
+
 def test_a_variant_knows_its_configurable_product(session, magento):
     from models.catalog import CatalogProductSuperLink
 

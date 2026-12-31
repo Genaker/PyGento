@@ -3,6 +3,7 @@ from sqlalchemy import Column, ForeignKey, String, TIMESTAMP, Text, text
 from sqlalchemy.dialects.mysql import INTEGER, SMALLINT
 from sqlalchemy.orm import relationship
 from sqlalchemy.orm import declarative_base
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -15,8 +16,8 @@ class AdminUser(Base):
     user_id = Column(INTEGER(10), primary_key=True, comment='User ID')
     firstname = Column(String(32), comment='User First Name')
     lastname = Column(String(32), comment='User Last Name')
-    email = Column(String(128), comment='User Email')
-    username = Column(String(40), unique=True, comment='User Login')
+    email = Column(CaseInsensitive(128), comment='User Email')
+    username = Column(CaseInsensitive(40), unique=True, comment='User Login')
     password = Column(String(255), nullable=False, comment='User Password')
     created = Column(TIMESTAMP, nullable=False, server_default=text("current_timestamp()"), comment='User Created Time')
     modified = Column(TIMESTAMP, nullable=False, server_default=text("current_timestamp() ON UPDATE current_timestamp()"), comment='User Modified Time')

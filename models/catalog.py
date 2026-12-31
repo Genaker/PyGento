@@ -8,6 +8,7 @@ from sqlalchemy.dialects.mysql import BIGINT, INTEGER, MEDIUMTEXT, SMALLINT
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.orm import declarative_base, declared_attr
 from models.base import EntityIdMixin
+from utils.dialect import CaseInsensitive
 
 Base = declarative_base()
 metadata = Base.metadata
@@ -110,7 +111,7 @@ class CatalogProductEntity(Base, EntityIdMixin):
     entity_id = Column(INTEGER(10), primary_key=True, comment='Entity ID')
     attribute_set_id = Column(SMALLINT(5), nullable=False, index=True, server_default=text("0"), comment='Attribute Set ID')
     type_id = Column(String(32), nullable=False, server_default=text("'simple'"), comment='Type ID')
-    sku = Column(String(64), index=True, comment='SKU')
+    sku = Column(CaseInsensitive(64), index=True, comment='SKU')
     has_options = Column(SMALLINT(6), nullable=False, server_default=text("0"), comment='Has Options')
     required_options = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Required Options')
     created_at = Column(TIMESTAMP, nullable=False, server_default=text("current_timestamp()"), comment='Creation Time')
@@ -822,7 +823,7 @@ class CustomerGroup(Base):
     __table_args__ = {'comment': 'Customer Group'}
 
     customer_group_id = Column(INTEGER(10), primary_key=True)
-    customer_group_code = Column(String(32), nullable=False, comment='Customer Group Code')
+    customer_group_code = Column(CaseInsensitive(32), nullable=False, comment='Customer Group Code')
     tax_class_id = Column(INTEGER(10), nullable=False, server_default=text("0"), comment='Tax Class ID')
 
     rules = relationship('Catalogrule', secondary='catalogrule_customer_group')
@@ -883,7 +884,7 @@ class UrlRewrite(Base):
     url_rewrite_id = Column(INTEGER(10), primary_key=True, comment='Rewrite ID')
     entity_type = Column(String(32), nullable=False, comment='Entity type code')
     entity_id = Column(INTEGER(10), nullable=False, index=True, comment='Entity ID')
-    request_path = Column(String(255), comment='Request Path')
+    request_path = Column(CaseInsensitive(255), comment='Request Path')
     target_path = Column(String(255), index=True, comment='Target Path')
     redirect_type = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Redirect Type')
     store_id = Column(SMALLINT(5), nullable=False, comment='Store ID')
@@ -1646,7 +1647,7 @@ class CustomerEntity(Base):
 
     entity_id = Column(INTEGER(10), primary_key=True, comment='Entity ID')
     website_id = Column(ForeignKey('store_website.website_id', ondelete='SET NULL'), index=True, comment='Website ID')
-    email = Column(String(255), comment='Email')
+    email = Column(CaseInsensitive(255), comment='Email')
     group_id = Column(SMALLINT(5), nullable=False, server_default=text("0"), comment='Group ID')
     increment_id = Column(String(50), comment='Increment ID')
     store_id = Column(ForeignKey('store.store_id', ondelete='SET NULL'), index=True, server_default=text("0"), comment='Store ID')
