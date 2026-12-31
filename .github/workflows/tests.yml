@@ -73,3 +73,66 @@ jobs:
         run: |
           pytest tests/test_postgres.py -q -rs | tee compare.log
           ! grep "not set" compare.log
+
+  # A real Magento on the demo store: PyGento has to answer what Magento answers
+  magento:
+    name: The same answers as Magento 2.4.9
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot" --health-interval 5s --health-retries 30
+      search:
+        image: opensearchproject/opensearch:2.19.1
+        env: { discovery.type: single-node, DISABLE_SECURITY_PLUGIN: "true", OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m" }
+        ports: ["9200:9200"]
+        options: --health-cmd "curl -fs http://127.0.0.1:9200" --health-interval 5s --health-retries 40
+    env:
+      MAGENTO_EDITION: ce
+      DB_DRIVER: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_NAME: magento_live
+      MAGENTO_VERSION: 2.4.9
+      MAGENTO_DIR: /tmp/magento
+      MAGENTO_GRAPHQL_URL: http://127.0.0.1:8080/graphql
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: bcmath, ctype, curl, dom, fileinfo, gd, iconv, intl, mbstring, pdo_mysql, simplexml, soap, sockets, sodium, xsl, zip
+          tools: composer:v2
+          coverage: none
+          ini-values: memory_limit=2G
+      - run: pip install -r requirements.txt
+      - name: The demo store
+        run: |
+          curl -fsSL --retry 3 https://github.com/Genaker/postgento/releases/download/demo-store/mysql.sql.gz -o /tmp/mysql.sql.gz
+          mysql="docker exec -i ${{ job.services.mysql.id }} mysql -uroot -proot"
+          $mysql -e "CREATE DATABASE $DB_NAME COLLATE utf8mb4_general_ci; SET GLOBAL log_bin_trust_function_creators = 1"
+          gunzip -c /tmp/mysql.sql.gz | $mysql $DB_NAME
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: magento-${{ env.MAGENTO_VERSION }}
+      - name: Magento on it
+        run: bash tests/magento/install.sh
+      - name: Start Magento
+        run: |
+          (cd $MAGENTO_DIR && PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8080 -t pub phpserver/router.php > /tmp/php.log 2>&1 &)
+          curl -sS --retry 30 --retry-all-errors --retry-delay 2 -m 120 "$MAGENTO_GRAPHQL_URL?query=%7BstoreConfig%7Bstore_code%7D%7D" > /dev/null
+      # skipped here is a failure
+      - name: PyGento answers as Magento does
+        run: |
+          pytest tests/test_same_as_magento.py -q -rs | tee magento.log
+          ! grep "skipped" magento.log
+      - if: failure()
+        run: tail -50 /tmp/php.log $MAGENTO_DIR/install.log $MAGENTO_DIR/var/log/*.log || true

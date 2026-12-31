@@ -8,3 +8,5 @@ jinja2
 python-multipart
 pytest
 httpx
+graphql-core>=3.2.4,<3.3
+urllib3>=2,<3

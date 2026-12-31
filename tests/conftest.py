@@ -52,3 +52,11 @@ def skip_unless_db_reachable(engine):
 @pytest.fixture(autouse=False)
 def require_db(engine):
     skip_unless_db_reachable(engine)
+
+
+@pytest.fixture(scope="session")
+def magento(engine):
+    skip_unless_db_reachable(engine)
+    from pygento import Magento
+
+    return Magento.connect()

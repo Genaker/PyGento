@@ -2,10 +2,95 @@
 
 [![Tests](https://github.com/Genaker/PyGento/actions/workflows/tests.yml/badge.svg)](https://github.com/Genaker/PyGento/actions/workflows/tests.yml)
 
-Python models (SQLAlchemy), a JSON API, a storefront and a product importer for
+Python models (SQLAlchemy), [Magento's GraphQL](#graphql), a JSON API, a storefront and a product importer for
 the Magento 2 database, without PHP.
 
 **Works with MySQL, MariaDB and [Postgres](#postgres--postgento).**
+
+## GraphQL
+
+Magento's GraphQL for the catalog, answered by Python: the same questions, the same answers, without PHP. Products,
+prices and categories come from Magento's database, lists, filters and search from the Elasticsearch or OpenSearch index
+that Magento fills. Nothing is written and no table is changed.
+
+```bash
+pip install -r requirements.txt
+uvicorn pygento.graphql.app:app --port 4100 --workers 4     # http://127.0.0.1:4100/graphql
+```
+
+```bash
+curl http://127.0.0.1:4100/graphql -H 'Content-Type: application/json' -d '{"query":
+  "{ products(filter: {category_id: {eq: \"21\"}}, pageSize: 12) { total_count items { sku name price_range { minimum_price { final_price { value } } } } } }"}'
+```
+
+It answers `products`, `categories`, `categoryList`, `route`, `cmsPage`, `cmsBlocks`, `storeConfig`, `availableStores`
+and `currency`, by POST or GET, and knows the headers `Store` and `Authorization`. What it does not know is an error without
+data, never half an answer, so a gateway can send that request to Magento.
+
+| Setting | |
+|---|---|
+| `DB_DRIVER`, `DB_HOST`, ... | the database, as below |
+| `OPENSEARCH_URL` | `http://user:password@host:9200`; without it the address from Magento's admin |
+| `MAGENTO_CRYPT_KEY` | `crypt/key` of `app/etc/env.php`, to check the tokens of customers (`Authorization: Bearer ...`), who then get the prices of their group. Whoever has this key can log in as anybody: keep it secret |
+| `DB_POOL` | database connections of one worker, 10 |
+
+Not here, ask Magento: cart, checkout and customer data, converted prices and prices with tax, several stocks (MSI), parts
+of bundles and links of downloadable products, videos, Adobe Commerce.
+
+### The library
+
+One class for each feature of Magento, usable without GraphQL:
+
+```python
+from pygento import Magento
+
+magento = Magento.connect()
+store = magento.stores.get("default")
+found = magento.search.find(store, categories=[21], filters={"color": ["49"]}, sort="price", with_filters=True)
+products = magento.products.load(found["ids"], store, parts={"attributes": ["name", "url_key"], "rating": {}})
+```
+
+`stores`, `attributes`, `products`, `variants`, `prices`, `stock`, `images`, `reviews`, `categories`, `urls`, `cms`,
+`customers`, `search`. A class of your own in place of one of them: `Magento.connect(prices=MyPrices)`.
+
+### Performance
+
+The same question to Magento 2.4.9 and to PyGento, without any cache of whole answers. One Mac, the demo store with 2,046
+products, Magento in production mode on php-fpm with opcache and 8 processes, PyGento with 8 workers. The time is the
+median of 11 requests, the servers taking turns; then 8 clients at once. Every answer was compared, there was no difference.
+
+| MySQL 8.4 | Magento | PyGento | | Magento, 8 clients | PyGento, 8 clients |
+|---|---|---|---|---|---|
+| Product page with everything | 199 ms | 33 ms | 6x | 24/s | 134/s |
+| 24 products | 103 ms | 19 ms | 5x | 43/s | 164/s |
+| 24 products and all filters | 230 ms | 32 ms | 7x | 16/s | 87/s |
+| 24 products with their 360 variants | 379 ms | 105 ms | 4x | 12/s | 29/s |
+| Search with filters | 198 ms | 44 ms | 5x | 22/s | 97/s |
+| Menu | 43 ms | 11 ms | 4x | 120/s | 437/s |
+
+| Postgres | Magento | PyGento | | Magento, 8 clients | PyGento, 8 clients |
+|---|---|---|---|---|---|
+| Product page with everything | 220 ms | 34 ms | 7x | 23/s | 132/s |
+| 24 products | 123 ms | 18 ms | 7x | 38/s | 225/s |
+| 24 products and all filters | 240 ms | 28 ms | 9x | 17/s | 118/s |
+| 24 products with their 360 variants | 382 ms | 90 ms | 4x | 11/s | 35/s |
+| Search with filters | 192 ms | 32 ms | 6x | 21/s | 102/s |
+| Menu | 54 ms | 9 ms | 6x | 97/s | 592/s |
+
+Why it is fast, and what to keep in mind:
+
+- Everything is read for all products at once: 24 products need as many queries as 2. A test counts them.
+- Only what the query asks for is read. 24 products are 6 queries, the whole product page is 37.
+- Variants are the expensive part: about a third of that time is `graphql-core`, which is Python, putting 360 products
+  into the answer. Ask for variants on the product page, not in lists.
+- Settings, stores and attributes are remembered for 5 seconds in each worker. Prices, stock and products never are.
+- A query text is parsed and checked once in each worker: send values as `variables`, not inside the text.
+- Python uses one processor core for each worker: start as many workers as there are cores. Workers x `DB_POOL` must be
+  below the connection limit of the database.
+- PyMySQL is written in Python, psycopg2 in C: the same rows are read faster from Postgres.
+
+`tests/test_same_as_magento.py` asks a real Magento and PyGento the same and compares every value; GitHub does it with
+Magento 2.4.9 for every push. With your own store: `MAGENTO_GRAPHQL_URL=https://shop/graphql pytest tests/test_same_as_magento.py`.
 
 ## FastAPI HTTP API Usage
 
