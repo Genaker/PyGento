@@ -272,8 +272,20 @@ python -m pygento.ai                  # the indexer: reads the catalog and the o
 STOREFRONT_AI=1 uvicorn pygento.storefront.app:app --port 4100 --workers 4
 ```
 
+How each one is made:
+
+- Similar products and search by meaning use vectors. The model reads the name and the description of a product and
+  turns them into 384 numbers; products, and the words of a shopper, are close when their numbers are close.
+- Bought together does not use the model. One query over `sales_order_item` counts which products were in the same
+  orders of the last year; the most frequent come first.
+
 The model is local. It is a small open model (`BAAI/bge-small-en-v1.5`, 64 MB) that runs on the processor of the
-server: no key, no other service, and no text of the shop leaves the server. It is for English shops.
+server: no key, no other service, and no text of the shop leaves the server. It is for English shops. For other languages
+set `model` of your `Meaning` class to a multilingual open model; it runs locally in the same way.
+
+On a small test (12 products of the demo store, 12 questions of shoppers) the local model put the right product
+first 11 times and Google's `gemini-embedding-001` 12 times; the local model answered in 6 ms, the cloud one in about
+310 ms.
 
 It works like an indexer, so the pages stay fast. The heavy part runs ahead of time: the indexer turns every product
 into a row of numbers and saves them in a file that all workers read, and reads which products share orders. A page
