@@ -209,8 +209,7 @@ ours, everything else stays. Colors, corners and the font are variables at the t
 
 ### How fast the pages are
 
-The same page from Magento's own Luma theme (the open source build Mage-OS; for Postgres with PostGento) and from
-PyGento. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8
+The same page from Magento's own Luma theme (the open source build Mage-OS, on MySQL) and from PyGento. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8
 processes and without full page cache, PyGento with 8 workers and no page cache either. The time is the median of 11
 requests, the servers taking turns; then 8 clients at once.
 
@@ -223,14 +222,14 @@ requests, the servers taking turns; then 8 clients at once.
 | Search | 236 ms | 36 ms | 7x | 19/s | 72/s | 184 KB | 26 KB |
 | CMS page | 56 ms | 5 ms | 11x | 103/s | 1022/s | 35 KB | 3 KB |
 
-| Postgres | Luma | PyGento | | Luma, 8 clients | PyGento, 8 clients |
-|---|---|---|---|---|---|
-| Home page | 67 ms | 13 ms | 5x | 80/s | 303/s |
-| Category, 12 products and filters | 225 ms | 29 ms | 8x | 22/s | 144/s |
-| Category with a filter | 314 ms | 25 ms | 12x | 15/s | 139/s |
-| Configurable product | 150 ms | 32 ms | 5x | 35/s | 172/s |
-| Search | 223 ms | 34 ms | 7x | 19/s | 124/s |
-| CMS page | 64 ms | 4 ms | 15x | 75/s | 1081/s |
+| PyGento on Postgres | | 8 clients |
+|---|---|---|
+| Home page | 13 ms | 303/s |
+| Category, 12 products and filters | 29 ms | 144/s |
+| Category with a filter | 25 ms | 139/s |
+| Configurable product | 32 ms | 172/s |
+| Search | 34 ms | 124/s |
+| CMS page | 4 ms | 1081/s |
 
 What to keep in mind:
 
