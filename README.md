@@ -55,8 +55,8 @@ products = magento.products.load(found["ids"], store, parts={"attributes": ["nam
 
 ### Performance
 
-The same question to Magento 2.4.9 and to PyGento, without any cache of whole answers. One Mac, the demo store with 2,046
-products, Magento in production mode on php-fpm with opcache and 8 processes, PyGento with 8 workers. The time is the
+The same question to Magento (its open source build Mage-OS; for Postgres with PostGento) and to PyGento, without any cache
+of whole answers. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8 processes, PyGento with 8 workers. The time is the
 median of 11 requests, the servers taking turns; then 8 clients at once. Every answer was compared, there was no difference.
 
 | MySQL 8.4 | Magento | PyGento | | Magento, 8 clients | PyGento, 8 clients |
