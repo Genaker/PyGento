@@ -14,6 +14,10 @@ class Products(Feature):
         rows = self.db.select("SELECT entity_id FROM catalog_product_entity WHERE sku IN :skus ORDER BY entity_id DESC", skus=unique(skus)) if skus else []
         return self.load([row["entity_id"] for row in rows], store, parts)
 
+    def id_of(self, sku):
+        row = self.db.one("SELECT entity_id FROM catalog_product_entity WHERE sku = :sku", sku=sku)
+        return row["entity_id"] if row else None
+
     def get(self, id, store, parts=None):
         return next(iter(self.load([id], store, parts)), None)
 

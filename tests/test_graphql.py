@@ -146,3 +146,32 @@ def test_http(http):
     assert "errors" in http.post("/graphql", json=[1]).json()
     assert "errors" in http.post("/graphql", json={"query": query}, headers={"Store": "no-such-store"}).json()
     assert "no-store" in http.post("/graphql", json={"query": query}, headers={"Authorization": "Bearer x"}).headers["cache-control"]
+
+
+def test_a_sku_gives_the_id_of_its_product(shop):
+    id = shop.products.id_of("24-MB01")
+
+    assert shop.db.one("SELECT sku FROM catalog_product_entity WHERE entity_id = :id", id=id)["sku"] == "24-MB01"
+    assert shop.products.id_of("no such sku") is None
+
+
+def test_addresses_of_the_catalog_leave_out_what_is_not_seen_alone(shop):
+    store = shop.stores.get()
+    hidden = shop.urls.of("product", [shop.products.id_of("MH01-XS-Black")], store)
+
+    found = shop.urls.of_products_in_catalog(store, 45000)
+
+    assert "joust-duffle-bag.html" in found
+    assert not set(hidden.values()) & set(found)
+    assert len(shop.urls.of_products_in_catalog(store, 3)) == 3
+
+
+def test_sql_is_written_only_in_the_library_classes():
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).parent.parent / "pygento"
+    outside = [str(file.relative_to(root)) for folder in ("storefront", "graphql") for file in (root / folder).rglob("*.py")
+               if re.search(r"\bSELECT\b|\.db\.(select|one)\(", file.read_text())]
+
+    assert outside == []

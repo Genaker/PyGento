@@ -127,8 +127,8 @@ class Catalog:
         return next(iter(self._pages(self.magento.products.load([id], store, ON_PAGE, VISIBLE), store)), None)
 
     def product_by_sku(self, sku, store):
-        row = self.magento.db.one("SELECT entity_id FROM catalog_product_entity WHERE sku = :sku", sku=sku)
-        return self.product(row["entity_id"], store) if row else None
+        id = self.magento.products.id_of(sku)
+        return self.product(id, store) if id else None
 
     def cards(self, products, store):
         urls = self._urls("product", [one["id"] for one in products], store)
@@ -266,14 +266,8 @@ class Catalog:
             categories = self.magento.urls.of(
                 "category", [id for id, one in top.items() if one["is_active"] and id != store["root_category_id"]], store
             )
-            products = self.magento.db.select(
-                f"""SELECT u.request_path FROM url_rewrite u WHERE u.entity_type = 'product' AND u.store_id = :store AND u.redirect_type = 0
-                    AND u.metadata IS NULL AND EXISTS (SELECT 1 FROM {self.magento.categories.index_table(store)} i
-                        WHERE i.product_id = u.entity_id AND i.store_id = :store AND i.visibility IN (2, 4))
-                    ORDER BY u.entity_id LIMIT 45000""",
-                store=store["store_id"],
-            )
-            return ["/", *(self._address(path) for path in [*categories.values(), *(row["request_path"] for row in products)])]
+            products = self.magento.urls.of_products_in_catalog(store, 45000)
+            return ["/", *(self._address(path) for path in [*categories.values(), *products])]
 
         return self.magento.db.remember(("storefront sitemap", store["store_id"]), load, 600)
 

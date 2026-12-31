@@ -563,6 +563,12 @@ Community Edition install. `tests/test_database_settings.py` needs no database,
 and `tests/test_postgres.py` compares MySQL with Postgres, see
 [Postgres / PostGento](#postgres--postgento).
 
+`tests/test_models_on_database.py` tries every model of `models/` on the real store, on MySQL and on Postgres: its
+table is there (only tables of extensions such as MSI, Amazon or dotdigital may be missing), every column of the model is
+a column of the table, a row is read, and every relation of that row loads. It also checks a product with its values,
+websites and pictures, a variant with its configurable product, an order with its item, address and payment, and that a
+model writes (inside a transaction that is rolled back).
+
 `test.py`, `test_cli.py`, `test_db.py`, and `test_fastapi.py` at the repo
 root predate this suite and aren't pytest tests despite the name --
 they're ad-hoc scripts you run directly with `python <name>.py` to poke
@@ -731,6 +737,21 @@ async_session = sessionmaker(
     engine, class_=AsyncSession, expire_on_commit=False
 )
 ```
+
+# Models or the library's SQL
+
+The storefront, the JSON API and GraphQL read through the `pygento` library, which sends its own SQL, each kind in the
+class of its topic (`Products`, `Prices`, `Urls`, ...). The models are for scripts, imports and writing. The same seven
+values of the same 24 products, read three ways (median, on one computer):
+
+| How | Queries | MySQL | Postgres |
+|---|---|---|---|
+| The library: `magento.attributes.values(ids, codes, store_id)` | 1 | 2.3 ms | 1.4 ms |
+| Models, only the wanted rows: `session.query(CatalogProductEntityVarchar).filter(...)` for each value table | 3 | 5.7 ms | 3.3 ms |
+| Models, through the relations of each product: `product.varchar`, `product.decimal`, `product.intager` | 73 | 48.8 ms | 37.4 ms |
+
+The relations of a product are `lazy='dynamic'`, so they cannot be loaded for many products at once: for a list, ask the
+value tables as in the second row.
 
 # Performace
 According to the performace test, PyGento returns 1-20 order data in 1ms when Magento requires 200+ ms

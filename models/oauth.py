@@ -31,7 +31,6 @@ class AdminUser(Base):
     failures_num = Column(SMALLINT(6), server_default=text("0"), comment='Failure Number')
     first_failure = Column(TIMESTAMP, comment='First Failure')
     lock_expires = Column(TIMESTAMP, comment='Expiration Lock Dates')
-    refresh_token = Column(Text, comment='Email connector refresh token')
 
 
 class OauthConsumer(Base):
