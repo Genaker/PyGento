@@ -4,7 +4,7 @@
 """
 import json
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
@@ -12,11 +12,11 @@ from pygento.graphql.server import GraphQL
 from pygento.magento import Magento
 
 
-def create_app(magento):
+def graphql_router(magento):
     graphql = GraphQL(magento)
-    app = FastAPI(title="PyGento GraphQL", docs_url=None, redoc_url=None, openapi_url=None)
+    router = APIRouter()
 
-    @app.api_route("/graphql", methods=["GET", "POST"])
+    @router.api_route("/graphql", methods=["GET", "POST"], include_in_schema=False)
     async def answer(request: Request):
         try:
             if request.method == "POST":
@@ -31,6 +31,13 @@ def create_app(magento):
         result = await run_in_threadpool(graphql.answer, params, headers.get("store"), headers.get("authorization"), headers.get("content-currency"))
         # a cache in front does not know the customer's group
         return JSONResponse(result, headers={"Cache-Control": "private, no-store"} if headers.get("authorization") else None)
+
+    return router
+
+
+def create_app(magento):
+    app = FastAPI(title="PyGento GraphQL", docs_url=None, redoc_url=None, openapi_url=None)
+    app.include_router(graphql_router(magento))
 
     @app.get("/health")
     async def health():

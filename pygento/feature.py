@@ -1,3 +1,4 @@
+import base64
 import html
 
 
@@ -21,6 +22,11 @@ class Feature:
 def plain(value):
     """Names are saved with HTML entities: "Band&trade;" is "Band™"."""
     return html.unescape(value) if value else None
+
+
+def uid(value):
+    """Magento's public ids"""
+    return base64.b64encode(str(value).encode()).decode()
 
 
 def unique(values):

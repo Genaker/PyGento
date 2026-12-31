@@ -1,0 +1,44 @@
+{% macro price(price) %}
+<span class="price">
+  {% if price.highest > price.final %}<small>from</small>{% endif %}
+  <strong>{{ price.final|money(price.currency) }}</strong>
+  {% if price.regular > price.final %}<s>{{ price.regular|money(price.currency) }}</s>{% endif %}
+</span>
+{% endmacro %}
+
+{% macro stars(rating, count) %}
+{% if count %}<span class="stars" role="img" aria-label="{{ (rating / 20)|round(1) }} of 5, {{ count }} reviews"><span aria-hidden="true">{% for _ in range((rating / 20)|round|int) %}&#9733;{% endfor %}</span> {{ count }}</span>{% endif %}
+{% endmacro %}
+
+{% macro picture(url, label, lazy=true) %}
+{% if url %}<img src="{{ url }}" alt="{{ label }}" width="240" height="300"{{ ' loading="lazy"'|safe if lazy }}>{% else %}<span class="no-picture" aria-hidden="true"></span>{% endif %}
+{% endmacro %}
+
+{% macro cards(products, eager=0) %}
+<ul class="cards" hx-boost="false">
+  {% for one in products %}
+  <li class="card">
+    <a href="{{ one.url }}">{{ picture(one.image, one.name, loop.index > eager) }}<span class="name">{{ one.name }}</span></a>
+    {{ stars(one.rating, one.review_count) }}
+    {{ price(one.price) }}
+    {% if not one.in_stock %}<span class="sold-out">Sold out</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro crumbs(links, here) %}
+<nav class="crumbs" aria-label="Breadcrumbs"><a href="/">Home</a>{% for one in links %} / <a href="{{ one.url }}">{{ one.name }}</a>{% endfor %} / <span aria-current="page">{{ here }}</span></nav>
+{% endmacro %}
+
+{% macro crumbs_data(links, here, base) %}
+{% set items = [{"@type": "ListItem", "position": 1, "name": "Home", "item": base ~ "/"}] %}
+{% for one in links %}{% set _ = items.append({"@type": "ListItem", "position": loop.index + 1, "name": one.name, "item": base ~ one.url}) %}{% endfor %}
+{% set _ = items.append({"@type": "ListItem", "position": links|length + 2, "name": here}) %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items}|tojson }}</script>
+{% endmacro %}
+
+{% macro field(name, label, form, type="text", autocomplete="", required=true, max=255) %}
+<label>{{ label }}{% if not required %} <small>optional</small>{% endif %}
+  <input type="{{ type }}" name="{{ name }}" value="{{ form[name] or "" if type != "password" }}" autocomplete="{{ autocomplete }}" maxlength="{{ max }}"{{ " required" if required }}></label>
+{% endmacro %}

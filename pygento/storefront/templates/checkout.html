@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block title %}Checkout | {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>Checkout</h1>
+<ol class="steps"><li aria-current="step">Address</li><li>Delivery and payment</li></ol>
+<div class="columns">
+  <form action="/checkout" method="post" class="box fields">
+    {% if not visitor.token %}
+    {{ show.field("email", "E-mail", form, "email", "email") }}
+    {% if has_login %}<p class="full"><small>Do you have an account? <a href="/customer/account/login?next=checkout">Log in</a></small></p>{% endif %}
+    {% endif %}
+    {{ show.field("firstname", "First name", form, autocomplete="given-name") }}
+    {{ show.field("lastname", "Last name", form, autocomplete="family-name") }}
+    {{ show.field("street", "Street and house", form, autocomplete="street-address") }}
+    {{ show.field("city", "City", form, autocomplete="address-level2") }}
+    {{ show.field("postcode", "Postal code", form, autocomplete="postal-code", required=false, max=20) }}
+    <label>Country
+      <select name="country" autocomplete="country" required hx-get="/checkout/regions" hx-target="#regions" hx-swap="outerHTML">
+        {% for one in countries %}<option value="{{ one.id }}"{{ " selected" if one.id == form.country }}>{{ one.name }}</option>{% endfor %}
+      </select></label>
+    {% include "parts/regions.html" %}
+    {{ show.field("telephone", "Phone", form, "tel", "tel", max=50) }}
+    <p class="full"><button class="button">Continue</button></p>
+  </form>
+  <aside class="box"><h2>Your order</h2>
+    <ul class="short">{% for one in cart["items"] %}<li>{{ one.quantity|number }} &times; {{ one.name }}</li>{% endfor %}</ul>
+    {% include "parts/totals.html" %}
+  </aside>
+</div>
+{% endblock %}

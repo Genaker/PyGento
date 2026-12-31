@@ -1,0 +1,4 @@
+<span id="cart-link">
+  <a href="/checkout/cart">Cart{% if visitor.quantity %} <b>{{ visitor.quantity }}</b>{% endif %}</a>
+  {% if message %}<span class="bubble {{ message.kind }}" role="status">{{ message.text }}{% if message.kind == "good" %} <a href="/checkout/cart">See the cart</a>{% endif %}</span>{% endif %}
+</span>

@@ -9,4 +9,7 @@ python-multipart
 pytest
 httpx
 graphql-core>=3.2.4,<3.3
+itsdangerous>=2.1
+email-validator>=2
+pydantic>=2
 urllib3>=2,<3

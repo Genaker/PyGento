@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block title %}Log in | {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+<form action="/customer/account/login" method="post" class="box narrow fields">
+  <input type="hidden" name="next" value="{{ form.next or request.query_params.next or "" }}">
+  {{ show.field("email", "E-mail", form, "email", "username") }}
+  {{ show.field("password", "Password", form, "password", "current-password", max=256) }}
+  <p class="full"><button class="button">Log in</button></p>
+  <p class="full"><a href="/customer/account/create">Create an account</a></p>
+</form>
+{% endblock %}

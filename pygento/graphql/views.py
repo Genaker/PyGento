@@ -3,6 +3,7 @@ import base64
 import binascii
 
 from pygento.errors import NotAnswered
+from pygento.feature import uid
 from pygento.graphql.query import LINKS
 from pygento.graphql.schema import TYPES
 from pygento.images import ROLES
@@ -10,10 +11,6 @@ from pygento.prices import money
 
 SWATCHES = {0: "TextSwatchData", 1: "ColorSwatchData"}
 NO_ROUTE = {"relative_url": None, "redirect_code": 0, "type": None}
-
-
-def uid(value):
-    return base64.b64encode(str(value).encode()).decode()
 
 
 def id_of(value):

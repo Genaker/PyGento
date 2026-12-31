@@ -4,14 +4,13 @@ import re
 
 import urllib3
 
-from pygento.errors import NotAnswered
-from pygento.feature import Feature, unique
+from pygento.errors import NotAnswered, SearchTextNotAnswered
+from pygento.feature import Feature
 
 IN_CATALOG = [2, 4]
 IN_SEARCH = [3, 4]
 # The words that Magento takes out of an English search (stopwords_en_US.csv)
-STOP_WORDS = set("a an and are as at be but by for if in into is it no not of on or s such t that the their then there these they "
-                 "this to was will with".split())
+STOP_WORDS = set(["a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it", "no", "not", "of", "on", "or", "s", "such", "t", "that", "the", "their", "then", "there", "these", "they", "this", "to", "was", "will", "with"])
 STEPS = (1, 10, 100, 1000, 10000, 100000)
 
 
@@ -62,7 +61,7 @@ class CatalogSearch(Feature):
         sort: position, name, price or relevance; "-price" is from the largest
         with_filters: count the products of every option too, [{code, label, position, options: [{value, label, count}]}]
         """
-        layers = self._layers(store)
+        layers = self.layers(store)
         visibilities = IN_SEARCH if text else IN_CATALOG
         must = [{"terms": {"visibility": visibilities}}]
         if categories:
@@ -87,7 +86,7 @@ class CatalogSearch(Feature):
         return {"ids": [int(hit["_id"]) for hit in answer["hits"]["hits"]], "total": total, "visibilities": visibilities,
                 "filters": self._filters(layers, answer["aggregations"], store) if with_filters and total else []}
 
-    def _layers(self, store):
+    def layers(self, store):
         """code => the attribute, those with "Use in Layered Navigation" """
         if self.config("catalog/layered_navigation/price_range_calculation", store, "auto") != "auto":
             raise NotAnswered("price steps of the admin")
@@ -102,7 +101,7 @@ class CatalogSearch(Feature):
             raise NotAnswered("search settings")
         # Magento looks for a number in prices and other fields as well
         if not words or len(text) > 128 or re.search(r'["\\]', text) or re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?", words, re.I):
-            raise NotAnswered("search text")
+            raise SearchTextNotAnswered("search text")
         weights = {"sku": 1, "name": 1}
         should = [{"match": {"sku": {"query": words, "boost": 2}}}, {"match": {"_search": {"query": words, "boost": 2}}}]
         for code, one in self.magento.attributes.all().items():

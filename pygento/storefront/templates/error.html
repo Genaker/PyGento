@@ -1,0 +1,8 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }} | {{ shop_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ text }}</p>
+<p><a class="button" href="/">To the home page</a></p>
+{% endblock %}

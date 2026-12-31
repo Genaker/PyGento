@@ -1,0 +1,54 @@
+{# HTMX changes only this part when a filter, a sort or a page is chosen #}
+<div id="listing" class="listing" hx-boost="true" hx-target="#listing" hx-select="#listing" hx-swap="outerHTML show:window:top">
+  {% if listing.filters or chosen %}
+  <aside aria-label="Filters">
+    <details class="filters" open>
+      <summary>Filters</summary>
+      {% if chosen %}
+      <ul class="chosen">
+        {% for code, value in chosen.items() %}
+        {% set filter = listing.filters|selectattr("code", "equalto", code)|first %}
+        {% set names = (filter.options|selectattr("value", "in", value.split(","))|map(attribute="label")|join(", ")) if filter else "" %}
+        <li><a href="{{ address(request, **{code: none}) }}" aria-label="Remove {{ names or value }}">{{ names or value }} &times;</a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% for filter in listing.filters if filter.code not in chosen %}
+      <details{{ " open" if loop.index < 5 }}>
+        <summary>{{ filter.label }}</summary>
+        <ul>
+          {% for one in filter.options %}
+          <li>{% if one.count %}<a href="{{ address(request, **{filter.code: one.value}) }}" rel="nofollow">{{ one.label }}</a>{% else %}{{ one.label }}{% endif %} <small>{{ one.count }}</small></li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endfor %}
+    </details>
+  </aside>
+  {% endif %}
+  <section>
+    <div class="tools">
+      <p>{{ listing.total }} {{ "product" if listing.total == 1 else "products" }}</p>
+      {% if listing.total %}
+      <p>Sort by
+        {% set now = listing.sort.lstrip("-") or listing.sorts[0].value %}
+        {% for one in listing.sorts %}
+        {% set down = one.value == now and not listing.sort.startswith("-") and one.value not in ("relevance", "position") %}
+        <a href="{{ address(request, product_list_order=one.value, product_list_dir="desc" if down else none) }}" rel="nofollow"{{ ' aria-current="true"'|safe if one.value == now }}>{{ one.label }}{% if one.value == now and one.value not in ("relevance", "position") %} {{ "↓" if listing.sort.startswith("-") else "↑" }}{% endif %}</a>
+        {% endfor %}
+      </p>
+      <p>Show {% for size in sizes %}<a href="{{ address(request, product_list_limit=size) }}" rel="nofollow"{{ ' aria-current="true"'|safe if size == listing.size }}>{{ size }}</a> {% endfor %}</p>
+      {% endif %}
+    </div>
+    {% if listing.items %}{{ show.cards(listing.items, 4) }}{% else %}<p>Nothing was found. Try other words or fewer filters.</p>{% endif %}
+    {% if listing.pages > 1 %}
+    <nav class="pages" aria-label="Pages">
+      {% if listing.page > 1 %}<a href="{{ address(request, p=listing.page - 1 if listing.page > 2 else none) }}" rel="prev">Previous</a>{% endif %}
+      {% for number in range([listing.page - 2, 1]|max, [listing.page + 2, listing.pages]|min + 1) %}
+      <a href="{{ address(request, p=number if number > 1 else none) }}"{{ ' aria-current="page"'|safe if number == listing.page }}>{{ number }}</a>
+      {% endfor %}
+      {% if listing.page < listing.pages %}<a href="{{ address(request, p=listing.page + 1) }}" rel="next">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</div>

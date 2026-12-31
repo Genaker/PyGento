@@ -38,6 +38,13 @@ class Urls(Feature):
         return {"path": f"{to}?{parts.query}" if parts.query else to, "code": code,
                 "type": row["entity_type"] if row["entity_id"] else None, "id": row["entity_id"]}
 
+    def of(self, type, ids, store):
+        """id => the address of a product, category or CMS page ("product", "category", "cms-page")"""
+        rows = self.db.select(
+            """SELECT entity_id, request_path FROM url_rewrite WHERE entity_type = :type AND entity_id IN :ids AND store_id = :store
+               AND redirect_type = 0 AND metadata IS NULL ORDER BY url_rewrite_id DESC""", type=type, ids=ids, store=store["store_id"]) if ids else []
+        return {row["entity_id"]: row["request_path"] for row in rows}
+
     def _row(self, path, store):
         paths = unique(one.rstrip("/") + end for one in (path, unquote_plus(path)) for end in ("", "/"))
         rows = self.db.select("SELECT * FROM url_rewrite WHERE request_path IN :paths AND store_id = :store ORDER BY url_rewrite_id",

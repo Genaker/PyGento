@@ -1,0 +1,80 @@
+{% extends "layout.html" %}
+{% set category = product.categories|last if product.categories else none %}
+{% block title %}{{ product.meta_title or product.name }} | {{ shop_name }}{% endblock %}
+{% block head %}
+  {% set about = product.meta_description or product.short_description|striptags or product.description|striptags|truncate(155) %}
+  <meta name="description" content="{{ about }}">
+  <link rel="canonical" href="{{ base }}{{ product.url }}">
+  <meta property="og:type" content="product">
+  <meta property="og:title" content="{{ product.name }}">
+  <meta property="og:url" content="{{ base }}{{ product.url }}">
+  {% if product.gallery %}<meta property="og:image" content="{{ product.gallery[0].url }}">{% endif %}
+  {% set data = {"@context": "https://schema.org", "@type": "Product", "name": product.name, "sku": product.sku, "description": product.description|striptags,
+    "image": product.gallery|map(attribute="url")|list, "offers": {"@type": "Offer", "price": "%.2f"|format(product.price.final), "priceCurrency": product.price.currency,
+    "availability": "https://schema.org/" ~ ("InStock" if product.in_stock else "OutOfStock"), "url": base ~ product.url}} %}
+  {% if product.review_count %}{% set _ = data.update({"aggregateRating": {"@type": "AggregateRating", "ratingValue": (product.rating / 20)|round(1), "reviewCount": product.review_count}}) %}{% endif %}
+  <script type="application/ld+json">{{ data|tojson }}</script>
+  {{ show.crumbs_data([category] if category else [], product.name, base) }}
+{% endblock %}
+{% block content %}
+{{ show.crumbs([category] if category else [], product.name) }}
+<article class="product">
+  <div class="gallery">
+    {% if product.gallery %}
+    <img id="picture" src="{{ product.gallery[0].url }}" alt="{{ product.gallery[0].label }}" width="700" height="700" fetchpriority="high">
+    {% if product.gallery|length > 1 %}
+    <ul>{% for one in product.gallery %}<li><a href="{{ one.url }}" data-picture aria-label="Picture {{ loop.index }}"><img src="{{ one.url }}" alt="" width="80" height="80" loading="lazy"></a></li>{% endfor %}</ul>
+    {% endif %}
+    {% else %}<span class="no-picture"></span>{% endif %}
+  </div>
+  <div>
+    <h1>{{ product.name }}</h1>
+    {{ show.stars(product.rating, product.review_count) }}
+    <div id="price">{{ show.price(product.price) }}</div>
+    <p class="{{ "in-stock" if product.in_stock else "sold-out" }}">{{ "In stock" if product.in_stock else "Sold out" }} <small>SKU <span id="sku">{{ product.sku }}</span></small></p>
+    {% if product.short_description %}<div class="text">{{ product.short_description|safe }}</div>{% endif %}
+    {% if product.tiers %}<ul class="tiers">{% for one in product.tiers %}<li>Buy {{ one.quantity|number }} for {{ one.price|money(product.price.currency) }} each</li>{% endfor %}</ul>{% endif %}
+
+    {% if has_cart and product.can_be_bought %}
+    <form class="buy" action="/checkout/cart" method="post" hx-post="/checkout/cart" hx-target="#cart-link" hx-swap="outerHTML" hx-disabled-elt="find button">
+      <input type="hidden" name="sku" value="{{ product.sku }}">
+      {% for option in product.options %}
+      <fieldset>
+        <legend>{{ option.label }}</legend>
+        {% for one in option["values"] %}
+        <label class="choice" title="{{ one.label }}"><input type="radio" name="option_{{ option.code }}" value="{{ one.uid }}" required>
+          <span>{% if one.color %}<svg width="18" height="18" aria-hidden="true"><rect width="18" height="18" rx="9" fill="{{ one.color }}"/></svg>{% endif %}{{ one.label }}</span></label>
+        {% endfor %}
+      </fieldset>
+      {% endfor %}
+      {% if product["items"] %}
+      <input type="hidden" name="is_group" value="1">
+      <table>
+        {% for one in product["items"] %}
+        <tr><td>{{ one.name }}</td><td>{{ show.price(one.price) }}</td><td><input type="number" name="quantity_{{ one.sku }}" value="0" min="0" max="10000" aria-label="How many {{ one.name }}"></td></tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <label class="quantity">Quantity <input type="number" name="quantity" value="1" min="1" max="10000" required></label>
+      {% endif %}
+      <button class="button">Add to cart</button>
+    </form>
+    {% if product.variants %}
+    <script type="application/json" id="variants">{{ variants_of(product)|tojson }}</script>
+    {% endif %}
+    {% elif has_cart and product.in_stock %}
+    <p><a class="button" href="{{ magento_url }}{{ product.url }}">Choose the options</a></p>
+    {% endif %}
+  </div>
+</article>
+{% if product.description %}<section><h2>Details</h2><div class="text">{{ product.description|safe }}</div></section>{% endif %}
+{% if product.reviews %}
+<section><h2>Reviews</h2>
+  {% for one in product.reviews[:20] %}
+  <article class="review"><h3>{{ one.title }}</h3>{{ show.stars(one.rating, 1) if one.rating }}<p>{{ one.text }}</p><p><small>{{ one.nickname }}, {{ one.created_at[:10] }}</small></p></article>
+  {% endfor %}
+</section>
+{% endif %}
+{% if product.related %}<section><h2>Related products</h2>{{ show.cards(product.related) }}</section>{% endif %}
+{% if product.upsell %}<section><h2>You may also like</h2>{{ show.cards(product.upsell) }}</section>{% endif %}
+{% endblock %}

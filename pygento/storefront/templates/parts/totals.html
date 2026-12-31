@@ -1,0 +1,10 @@
+<div id="totals">
+  <dl class="totals">
+    <dt>Subtotal</dt><dd>{{ cart.subtotal|money(cart.currency) }}</dd>
+    {% for one in cart.discounts %}<dt>{{ one.label }}</dt><dd>{{ (-(one.amount|abs))|money(cart.currency) }}</dd>{% endfor %}
+    {% if cart.shipping %}<dt>{{ cart.shipping.title }}</dt><dd>{{ cart.shipping.amount|money(cart.currency) }}</dd>{% endif %}
+    {% for one in cart.taxes %}<dt>{{ one.label }}</dt><dd>{{ one.amount|money(cart.currency) }}</dd>{% endfor %}
+    <dt class="all">Total</dt><dd class="all">{{ cart.total|money(cart.currency) }}</dd>
+  </dl>
+  <input type="hidden" name="total" value="{{ "%.2f"|format(cart.total) }}">
+</div>

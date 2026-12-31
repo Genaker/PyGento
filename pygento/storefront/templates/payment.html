@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block title %}Checkout | {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>Checkout</h1>
+<ol class="steps"><li><a href="/checkout">Address</a></li><li aria-current="step">Delivery and payment</li></ol>
+<form action="/checkout/order" method="post" class="columns">
+  <div class="box">
+    <h2>Delivery</h2>
+    <p>{{ cart.address.firstname }} {{ cart.address.lastname }}, {{ cart.address.street }}, {{ cart.address.city }} {{ cart.address.postcode }} <a href="/checkout">Change</a></p>
+    {% for one in cart.shipping_methods %}
+    <label class="line"><input type="radio" name="shipping" value="{{ one.code }}" required{{ " checked" if cart.shipping and one.code == cart.shipping.code }}
+      hx-post="/checkout/shipping" hx-trigger="change" hx-target="#totals" hx-swap="outerHTML"> {{ one.title }} <strong>{{ one.amount|money(cart.currency) }}</strong></label>
+    {% endfor %}
+    <h2>Payment</h2>
+    {% for one in cart.payment_methods %}
+    <label class="line"><input type="radio" name="payment" value="{{ one.code }}" required{{ " checked" if loop.first }}> {{ one.title }}
+      {% if one.instructions %}<small class="instructions">{{ one.instructions }}</small>{% endif %}</label>
+    {% set template = payments.get(one.code).template %}{% if template %}{% include template %}{% endif %}
+    {% else %}
+    <p class="notice error">There is no way to pay for this order here.</p>
+    {% endfor %}
+  </div>
+  <aside class="box"><h2>Your order</h2>
+    <ul class="short">{% for one in cart["items"] %}<li>{{ one.quantity|number }} &times; {{ one.name }}</li>{% endfor %}</ul>
+    {% include "parts/totals.html" %}
+    {% if cart.payment_methods %}<button class="button" data-once>Place the order</button>{% endif %}
+  </aside>
+</form>
+{% endblock %}

@@ -8,27 +8,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event
 
 from pygento import Magento
-from pygento.customers import encode
-from pygento.feature import Feature
 from pygento.graphql.app import create_app
 from pygento.graphql.server import GraphQL
 
-KEY = "a-key-only-for-tests"
+from fakes import KEY, FakeSearch, token
+
 CARDS = """query($size: Int) { products(filter: {category_id: {eq: "21"}}, pageSize: $size) { total_count items { uid sku name url_key stock_status
   small_image { url } media_gallery { url } rating_summary reviews { items { nickname } } categories { name breadcrumbs { category_name } }
   price_range { minimum_price { final_price { value } } } price_tiers { quantity } related_products { sku name }
   ... on ConfigurableProduct { configurable_options { label values { label } } variants { attributes { label } product { sku name small_image { url } } } } } } }"""
-
-
-class FakeSearch(Feature):
-    """Finds the configurable products of the store"""
-    asked = None
-
-    def ask(self, store, body):
-        self.asked = body
-        rows = self.db.select("SELECT entity_id FROM catalog_product_entity WHERE type_id = 'configurable' ORDER BY entity_id LIMIT 24")
-        ids = [row["entity_id"] for row in rows][:body["size"]]
-        return {"hits": {"total": {"value": len(rows)}, "hits": [{"_id": str(id)} for id in ids]}}
 
 
 @pytest.fixture(scope="module")
@@ -56,13 +44,6 @@ def queries(shop):
     event.listen(shop.db.engine, "before_cursor_execute", note)
     yield seen
     event.remove(shop.db.engine, "before_cursor_execute", note)
-
-
-def token(shop, customer, **claims):
-    now = int(time.time())
-    body = ".".join(encode(str(part).replace("'", '"').encode()) for part in (
-        {"alg": "HS256"}, {"uid": customer, "utypid": 3, "iat": now, "exp": now + 3600, **claims}))
-    return f"Bearer {body}.{shop.customers.sign(body)}"
 
 
 def test_more_products_need_no_more_queries(graphql, queries):

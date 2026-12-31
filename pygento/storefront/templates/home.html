@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block title %}{{ (page.meta_title or page.title) if page else shop_name }}{% endblock %}
+{% block head %}
+  {% if page and page.meta_description %}<meta name="description" content="{{ page.meta_description }}">{% endif %}
+  <link rel="canonical" href="{{ base }}/">
+{% endblock %}
+{% block content %}
+{% if page and page.content.strip() %}<div class="text">{{ page.content|safe }}</div>
+{% else %}<h1>{{ shop_name }}</h1>{% endif %}
+{% if menu %}<ul class="doors">{% for one in menu %}<li><a href="{{ one.url }}">{{ one.name }}</a></li>{% endfor %}</ul>{% endif %}
+{% if newest %}<h2>New products</h2>{{ show.cards(newest, 4) }}{% endif %}
+{% endblock %}

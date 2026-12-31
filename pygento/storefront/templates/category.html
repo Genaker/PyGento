@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+{% block title %}{{ category.meta_title or category.name }}{% if listing.page > 1 %}, page {{ listing.page }}{% endif %} | {{ shop_name }}{% endblock %}
+{% block head %}
+  {% if category.meta_description %}<meta name="description" content="{{ category.meta_description }}">{% endif %}
+  <link rel="canonical" href="{{ base }}{{ category.url }}{% if listing.page > 1 %}?p={{ listing.page }}{% endif %}">
+  {% if chosen %}<meta name="robots" content="noindex, follow">{% endif %}
+  {{ show.crumbs_data(category.breadcrumbs, category.name, base) }}
+{% endblock %}
+{% block content %}
+{{ show.crumbs(category.breadcrumbs, category.name) }}
+<h1>{{ category.name }}</h1>
+{% if category.description %}<div class="text">{{ category.description|safe }}</div>{% endif %}
+{% if category.children %}<ul class="doors small">{% for one in category.children %}<li><a href="{{ one.url }}">{{ one.name }}</a></li>{% endfor %}</ul>{% endif %}
+{% include "parts/listing.html" %}
+{% endblock %}

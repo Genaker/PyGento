@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+{% block title %}Cart | {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>Cart</h1>
+{% if cart and cart["items"] %}
+<div class="columns">
+  <table class="lines">
+    <thead><tr><th scope="col">Product</th><th scope="col">Price</th><th scope="col">Quantity</th><th scope="col">Total</th></tr></thead>
+    <tbody>
+      {% for one in cart["items"] %}
+      <tr>
+        <td class="what">{% if one.image %}<img src="{{ one.image }}" alt="" width="64" height="80">{% endif %}
+          <div><a href="{{ one.url }}">{{ one.name }}</a>{% for option in one.options %}<br><small>{{ option }}</small>{% endfor %}
+          {% if one.problem %}<p class="notice error">{{ one.problem }}</p>{% endif %}</div></td>
+        <td>{{ one.price|money(cart.currency) }}</td>
+        <td><form action="/checkout/cart/item" method="post" class="row">
+          <input type="hidden" name="uid" value="{{ one.uid }}">
+          <input type="number" name="quantity" value="{{ one.quantity|number }}" min="0" max="10000" step="any" aria-label="Quantity of {{ one.name }}" required>
+          <button>Change</button></form>
+          <form action="/checkout/cart/item" method="post"><input type="hidden" name="uid" value="{{ one.uid }}"><input type="hidden" name="quantity" value="0"><button class="link" aria-label="Remove {{ one.name }}">Remove</button></form></td>
+        <td>{{ one.total|money(cart.currency) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <aside class="box">
+    {% include "parts/totals.html" %}
+    {% if cart.problem %}<p>Change the cart before you go on.</p>{% else %}<a class="button" href="/checkout">Checkout</a>{% endif %}
+    <form action="/checkout/cart/coupon" method="post" class="row">
+      {% if cart.coupons %}<span>Coupon {{ cart.coupons|join(", ") }}</span><button name="remove" value="1">Remove</button>
+      {% else %}<input name="code" placeholder="Coupon" aria-label="Coupon" maxlength="255" required><button>Apply</button>{% endif %}
+    </form>
+  </aside>
+</div>
+{% else %}
+<p>Your cart is empty.</p>
+<p><a class="button" href="/">To the shop</a></p>
+{% endif %}
+{% endblock %}

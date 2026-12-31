@@ -1,0 +1,7 @@
+{% extends "layout.html" %}
+{% block title %}Search: {{ text }} | {{ shop_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, follow">{% endblock %}
+{% block content %}
+<h1>Search: {{ text }}</h1>
+{% include "parts/listing.html" %}
+{% endblock %}

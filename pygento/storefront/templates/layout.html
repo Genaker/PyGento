@@ -1,0 +1,47 @@
+{% import "parts/show.html" as show %}
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ shop_name }}{% endblock %}</title>
+  {% block head %}{% endblock %}
+  <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false, "historyCacheSize": 0}'>
+  <link rel="stylesheet" href="{{ static("shop.css") }}">
+  <script src="{{ static("htmx.min.js") }}" defer></script>
+  <script src="{{ static("shop.js") }}" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to the content</a>
+  <header class="top">
+    <div class="wide bar">
+      {% include "parts/logo.html" %}
+      <form class="search" action="/catalogsearch/result" role="search">
+        <input type="search" name="q" value="{{ text or "" }}" placeholder="Search products" aria-label="Search products" maxlength="128" required>
+        <button>Search</button>
+      </form>
+      <nav class="own" aria-label="Your account and cart">
+        {% if has_login %}<a href="/customer/account">{{ "Account" if visitor.token else "Log in" }}</a>{% endif %}
+        {% if has_cart %}{% include "parts/cart_link.html" %}{% endif %}
+      </nav>
+    </div>
+    <details class="menu" open>
+      <summary>Menu</summary>
+      <nav class="wide" aria-label="Categories">
+        <ul>
+          {% for one in menu %}
+          <li><a href="{{ one.url }}">{{ one.name }}</a>
+            {% if one.children %}<ul>{% for child in one.children %}<li><a href="{{ child.url }}">{{ child.name }}</a></li>{% endfor %}</ul>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </details>
+  </header>
+  <main id="content" class="wide">
+    {% if notice %}<p class="notice {{ notice.kind }}" role="status">{{ notice.text }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="bottom"><div class="wide">{{ footer|safe }}<p>{{ shop_name }}</p></div></footer>
+</body>
+</html>

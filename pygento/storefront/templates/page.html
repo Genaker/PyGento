@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}{{ page.meta_title or page.title }} | {{ shop_name }}{% endblock %}
+{% block head %}
+  {% if page.meta_description %}<meta name="description" content="{{ page.meta_description }}">{% endif %}
+  <link rel="canonical" href="{{ base }}{{ request.url.path }}">
+{% endblock %}
+{% block content %}
+<h1>{{ page.heading or page.title }}</h1>
+<div class="text">{{ page.content|safe }}</div>
+{% endblock %}

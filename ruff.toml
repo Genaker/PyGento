@@ -1,0 +1,6 @@
+# the new code: pygento/storefront and its tests
+line-length = 140
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

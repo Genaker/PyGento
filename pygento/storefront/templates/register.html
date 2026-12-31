@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block title %}New account | {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>New account</h1>
+<form action="/customer/account/create" method="post" class="box narrow fields">
+  {{ show.field("firstname", "First name", form, autocomplete="given-name") }}
+  {{ show.field("lastname", "Last name", form, autocomplete="family-name") }}
+  {{ show.field("email", "E-mail", form, "email", "username") }}
+  {{ show.field("password", "Password", form, "password", "new-password", max=256) }}
+  <p class="full"><button class="button">Create the account</button></p>
+</form>
+{% endblock %}

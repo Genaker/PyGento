@@ -1,0 +1,12 @@
+{% set country = (countries|selectattr("id", "equalto", form.country)|list|first) or none %}
+<div id="regions">
+{% if country and country.regions %}
+  <label>State or region
+    <select name="region_id" autocomplete="address-level1" required>
+      <option value="">Choose</option>
+      {% for one in country.regions %}<option value="{{ one.id }}"{{ " selected" if one.id|string == form.region_id|string }}>{{ one.name }}</option>{% endfor %}
+    </select></label>
+{% else %}
+  <label>State or region <small>optional</small><input name="region" value="{{ form.region or "" }}" autocomplete="address-level1" maxlength="255"></label>
+{% endif %}
+</div>

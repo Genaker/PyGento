@@ -41,6 +41,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}", cache: pip }
       - run: pip install -r requirements.txt
+      - name: Style of the storefront
+        if: matrix.python == '3.13'
+        run: |
+          pip install ruff==0.17.8
+          ruff check pygento/storefront tests/fakes.py tests/test_storefront.py tests/test_storefront_live.py
+          ruff format --check pygento/storefront
       - name: Tests without a database
         run: DB_PORT=1 pytest tests -q -rs
       - name: The same demo store in both databases
@@ -134,5 +140,12 @@ jobs:
         run: |
           pytest tests/test_same_as_magento.py -q -rs | tee magento.log
           ! grep "skipped" magento.log
+      # a guest and a customer buy in the Python shop, Magento takes the orders
+      - name: The storefront and the JSON API sell through Magento
+        run: |
+          key=$(php -r '$env = include getenv("MAGENTO_DIR") . "/app/etc/env.php"; echo $env["crypt"]["key"];')
+          echo "::add-mask::$key"
+          MAGENTO_URL=http://127.0.0.1:8080 MAGENTO_CRYPT_KEY="$key" pytest tests/test_storefront_live.py -q -rs | tee storefront.log
+          ! grep "skipped" storefront.log
       - if: failure()
         run: tail -50 /tmp/php.log $MAGENTO_DIR/install.log $MAGENTO_DIR/var/log/*.log || true

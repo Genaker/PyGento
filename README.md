@@ -2,8 +2,8 @@
 
 [![Tests](https://github.com/Genaker/PyGento/actions/workflows/tests.yml/badge.svg)](https://github.com/Genaker/PyGento/actions/workflows/tests.yml)
 
-Python models (SQLAlchemy), [Magento's GraphQL](#graphql), a JSON API, a storefront and a product importer for
-the Magento 2 database, without PHP.
+Python for the Magento 2 database: [Magento's GraphQL](#graphql), a [storefront and a JSON API](#storefront-and-json-api),
+models (SQLAlchemy) and a product importer.
 
 **Works with MySQL, MariaDB and [Postgres](#postgres--postgento).**
 
@@ -92,7 +92,167 @@ Why it is fast, and what to keep in mind:
 `tests/test_same_as_magento.py` asks a real Magento and PyGento the same and compares every value; GitHub does it with
 Magento 2.4.9 for every push. With your own store: `MAGENTO_GRAPHQL_URL=https://shop/graphql pytest tests/test_same_as_magento.py`.
 
-## FastAPI HTTP API Usage
+## Storefront and JSON API
+
+A shop for Magento's database, in Python: pages rendered on the server with [FastAPI](https://fastapi.tiangolo.com) and
+Jinja2, [HTMX](https://htmx.org) for the parts that change, and a JSON API on the same classes. No build step, no
+JavaScript framework, and every form works without JavaScript.
+
+```bash
+pip install -r requirements.txt
+export MAGENTO_URL=https://magento.example            # carts, orders and logins are Magento's own
+export MAGENTO_CRYPT_KEY=...                          # crypt/key of app/etc/env.php
+export STOREFRONT_SECRET=$(openssl rand -hex 32)
+uvicorn pygento.storefront.app:app --port 4100 --workers 4
+```
+
+One server answers the pages, the JSON API at `/api` (described at `/api/docs`) and [GraphQL](#graphql) at `/graphql`.
+
+**Who does what.** The catalog is read by Python: products, prices and categories from Magento's database, lists, filters
+and search from the search index that Magento fills. Carts, totals, orders and logins are asked of Magento through its
+own GraphQL, so its taxes, coupons, cart rules, stock and modules stay in force and an order is a normal Magento order.
+Nothing is written to the database and no table is changed. Without `MAGENTO_URL` the shop is a catalog without a cart.
+
+| Pages | |
+|---|---|
+| `/`, `/women/tops-women.html`, `/olivia-1-4-zip-light-jacket.html`, `/about-us` | home, categories, products and CMS pages at the addresses of Magento (`url_rewrite`), with its redirects |
+| `?color=49&price=10-20&product_list_order=price&p=2` | filters, sort and pages, as Magento names them |
+| `/catalogsearch/result?q=bag` | search |
+| `/checkout/cart`, `/checkout`, `/checkout/payment`, `/checkout/success` | cart with coupons, then address, delivery and payment |
+| `/customer/account`, `/customer/account/login`, `/customer/account/create` | login, new account, the customer's orders |
+| `/sitemap.xml`, `/robots.txt` | for search engines; pages have canonical links and schema.org data |
+
+| Setting | |
+|---|---|
+| `MAGENTO_URL` | Magento itself, reached from this server |
+| `MAGENTO_CRYPT_KEY` | needed for logins: a customer gets the prices of the customer group |
+| `STOREFRONT_SECRET` | signs the session cookie; at least 32 characters, the same in every worker |
+| `STOREFRONT_URL` | the public address, for canonical links and the sitemap |
+| `STOREFRONT_STORE` | code of the store view; the default one without it |
+| `STOREFRONT_THEME` | a folder with your own `templates/` and `static/` |
+| `STOREFRONT_SECURE_COOKIE` | `0` only on a computer without https |
+
+### JSON API
+
+The pages and the API call the same classes, so they cannot answer differently. The API keeps nothing between requests:
+the cart is in the address, the customer in `Authorization: Bearer <token>`, the store view in the header `Store`.
+
+```bash
+curl 'http://127.0.0.1:4100/api/products?category=23&color=49&sort=-price&size=24'
+curl  http://127.0.0.1:4100/api/products/MH01
+curl -X POST http://127.0.0.1:4100/api/carts                                          # {"id": "..."}
+curl -X POST http://127.0.0.1:4100/api/carts/$ID/items -H 'Content-Type: application/json' \
+     -d '[{"sku": "MH01", "quantity": 1, "options": ["Y29uZmlndXJhYmxlLzkzLzQ5", "Y29uZmlndXJhYmxlLzE0NC8xNjY="]}]'
+```
+
+| | |
+|---|---|
+| `GET /api/menu`, `/api/categories/{id}`, `/api/pages/{identifier}`, `/api/route?url=` | navigation and content |
+| `GET /api/products`, `/api/products/{sku}` | a category, a search or the newest; a product with options, variants, gallery, reviews |
+| `POST /api/carts`, `GET /api/carts/{id}` | a new cart, the cart |
+| `POST .../items`, `PATCH`/`DELETE .../items/{uid}`, `PUT`/`DELETE .../coupon` | what is in it |
+| `PUT .../delivery`, `PUT .../shipping`, `PUT .../payment`, `POST .../order` | the checkout |
+| `POST /api/customers`, `POST /api/customers/token`, `GET /api/customers/me`, `POST .../merge` | customers |
+
+Every cart request answers the whole cart with Magento's totals. A mistake is `{"detail": ...}` with 404, 401 or 422;
+503 means that Magento or the search engine did not answer.
+
+### Payments
+
+The shop offers the ways to pay that need nothing from the customer: check or money order, bank transfer, cash on
+delivery and orders that cost nothing, with the instructions from Magento's admin. A method that Magento offers and
+nobody handles here is not shown.
+
+A payment provider is one class. The checkout, the JSON API and the content security policy take it from there:
+
+```python
+from pygento import Magento
+from pygento.storefront.app import create_app
+from pygento.storefront.payments import OFFLINE, Payment
+
+class MyPay(Payment):
+    code = "mypay"                      # of its module in Magento, which takes the money
+    hosts = ("https://pay.example",)    # where its page and its scripts are
+
+    def begin(self, cart, return_url, cancel_url):
+        return create_session(cart.total, cart.currency, return_url, cancel_url).url   # the customer pays there
+
+    def data(self, answer):             # what the provider sent back, for Magento's module
+        return {"mypay": {"session": answer.get("session", "")}}
+
+app = create_app(Magento.connect(), payments=[*OFFLINE, MyPay()])
+```
+
+The order is placed only for the total that the customer has seen: if the cart changed meanwhile, the customer is asked
+to look again.
+
+### A theme
+
+`STOREFRONT_THEME=/path/to/theme`: a template or a file in the theme's `templates/` or `static/` is used in place of
+ours, everything else stays. Colors, corners and the font are variables at the top of `shop.css`.
+
+```html
+{# theme/templates/parts/logo.html: the logo of every page; theme/static/logo.svg is the picture #}
+<a href="/"><img src="{{ static("logo.svg") }}" alt="My shop" width="140" height="32"></a>
+```
+
+### Safety
+
+- A form sent from another site in the name of a visitor is refused: the browser says where a request comes from
+  (`Sec-Fetch-Site`, `Origin`).
+- The session is a signed cookie, `HttpOnly`, `SameSite=Lax`, `Secure`; a login starts a new one. It holds the cart id
+  and the customer's token, and no prices.
+- Scripts run only from the shop's own files and from the hosts of its payments (Content-Security-Policy). The texts of
+  the admin (descriptions, CMS pages) are shown as the admin wrote them, as in Magento.
+- An order is never sent twice. When Magento does not answer in time, the customer is told to look in the e-mail first.
+- What breaks inside is logged and not shown.
+
+### How fast the pages are
+
+The same page from Magento's own Luma theme (the open source build Mage-OS; for Postgres with PostGento) and from
+PyGento. One Mac, the demo store with 2,046 products, Magento in production mode on php-fpm with opcache and 8
+processes and without full page cache, PyGento with 8 workers and no page cache either. The time is the median of 11
+requests, the servers taking turns; then 8 clients at once.
+
+| MySQL 8.4 | Luma | PyGento | | Luma, 8 clients | PyGento, 8 clients | Luma HTML | PyGento HTML |
+|---|---|---|---|---|---|---|---|
+| Home page | 56 ms | 15 ms | 4x | 92/s | 179/s | 108 KB | 6 KB |
+| Category, 12 products and filters | 195 ms | 33 ms | 6x | 18/s | 104/s | 241 KB | 19 KB |
+| Category with a filter | 298 ms | 33 ms | 9x | 15/s | 107/s | 241 KB | 18 KB |
+| Configurable product | 134 ms | 32 ms | 4x | 39/s | 129/s | 105 KB | 13 KB |
+| Search | 236 ms | 36 ms | 7x | 19/s | 72/s | 184 KB | 26 KB |
+| CMS page | 56 ms | 5 ms | 11x | 103/s | 1022/s | 35 KB | 3 KB |
+
+| Postgres | Luma | PyGento | | Luma, 8 clients | PyGento, 8 clients |
+|---|---|---|---|---|---|
+| Home page | 67 ms | 13 ms | 5x | 80/s | 303/s |
+| Category, 12 products and filters | 225 ms | 29 ms | 8x | 22/s | 144/s |
+| Category with a filter | 314 ms | 25 ms | 12x | 15/s | 139/s |
+| Configurable product | 150 ms | 32 ms | 5x | 35/s | 172/s |
+| Search | 223 ms | 34 ms | 7x | 19/s | 124/s |
+| CMS page | 64 ms | 4 ms | 15x | 75/s | 1081/s |
+
+What to keep in mind:
+
+- These are the pages of the catalog. Adding to the cart and the checkout wait for Magento and are as fast as Magento.
+- The pages are small: one stylesheet of 9 KB, HTMX (17 KB gzipped) and a script of 3 KB, against Luma's RequireJS
+  bundle. The browser has much less to do, which the table does not show.
+- A list asks the search engine once, with the counts of all filters. Under many clients the search engine becomes the
+  limit: when its queue is full it refuses, and the page is a 503. Give it enough threads, or put a page cache in front.
+- More products on a page need no more queries: a test counts them.
+- The menu is remembered for a minute, settings and attributes for 5 seconds, the sitemap for 10 minutes, in each
+  worker. Prices, stock and products never are.
+- Pages are sent with `Cache-Control: private`, because the cart number and the customer's prices are in them. A page
+  cache for guests has to leave out requests with the cookie `shop`.
+
+### Not here
+
+Wishlist, compare, reviews form, newsletter, address book and password reset; bundles, downloadable products and
+products with custom options are shown, and bought on Magento's own page; online payments until their class is written;
+converted prices and prices with tax, several stocks (MSI), Adobe Commerce. Widgets in CMS texts are PHP classes of
+Magento and leave nothing; links, pictures and blocks are rendered.
+
+## The first JSON API (`test_fastapi.py`)
 
 PyGento provides a FastAPI-based HTTP API for product and attribute queries (see `test_fastapi.py`).
 
@@ -329,7 +489,10 @@ back-to-back, same-session runs are actually comparable on a shared DB.
 See the top-level `gogento-rust` repo's README for the full
 Go/Rust/PHP/Laravel/Python comparison this benchmark is part of.
 
-## Storefront
+## The first storefront (`app.py`)
+
+The shop is [pygento/storefront](#storefront-and-json-api). `app.py` is the earlier demo of three pages, kept for the
+benchmarks it belongs to.
 
 ```bash
 uvicorn app:app --reload
@@ -382,7 +545,9 @@ pytest
 ```
 
 GitHub runs all tests for every push and pull request (`.github/workflows/tests.yml`): on MySQL 8.4, on Postgres 18, and a
-comparison of both, with the same Magento demo store in each. The store can be downloaded for tests on your computer:
+comparison of both, with the same Magento demo store in each. A real Magento 2.4.9 is installed there too: PyGento's GraphQL
+must answer what Magento answers, and a guest and a customer buy in the Python shop, through the pages and through the
+JSON API (`tests/test_storefront_live.py`). The store can be downloaded for tests on your computer:
 [demo-store](https://github.com/Genaker/postgento/releases/tag/demo-store).
 
 17 tests in `tests/`, against the real database (MySQL or Postgres, see

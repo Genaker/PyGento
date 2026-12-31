@@ -30,5 +30,7 @@ php bin/magento setup:install --no-interaction \
   --search-engine=opensearch --opensearch-host="$SEARCH_HOST" --opensearch-port="$SEARCH_PORT" \
   --session-save=files > install.log 2>&1 || { tail -40 install.log; exit 1; }
 php bin/magento config:set --lock-env web/unsecure/base_url "http://127.0.0.1:$MAGENTO_PORT/" > /dev/null
+# no letters from a test shop
+php bin/magento config:set system/smtp/disable 1 > /dev/null
 php bin/magento indexer:reindex
 php bin/magento cache:flush > /dev/null

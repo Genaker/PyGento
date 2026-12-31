@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block title %}Account | {{ shop_name }}{% endblock %}
+{% block content %}
+<h1>{{ customer.firstname }} {{ customer.lastname }}</h1>
+<p>{{ customer.email }}</p>
+<form action="/customer/account/logout" method="post"><button>Log out</button></form>
+<h2>Orders</h2>
+{% for one in customer.orders %}
+<details class="box"><summary>{{ one.number }}, {{ one.date[:10] }}, {{ one.status }}, <strong>{{ one.total|money(one.currency) }}</strong></summary>
+  <ul>{% for line in one["items"] %}<li>{{ line.quantity|number }} &times; {{ line.name }} <small>{{ line.sku }}</small></li>{% endfor %}</ul></details>
+{% else %}<p>No orders yet.</p>{% endfor %}
+{% endblock %}
