@@ -5,7 +5,7 @@ sample data installed on each, or a MySQL store copied with
 `bin/magento postgento:migrate`.
 
     TEST_MYSQL_URL=mysql+pymysql://user:password@host:3306/magento \
-    TEST_POSTGRES_URL=postgresql+psycopg2://user:password@host:5432/magento \
+    TEST_POSTGRES_URL=postgresql+psycopg://user:password@host:5432/magento \
     pytest tests/test_postgres.py
 
 Skipped when they are not set. The tests that write (the importer, saving

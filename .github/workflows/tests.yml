@@ -75,7 +75,7 @@ jobs:
         env:
           TEST_WRITE: 1
           TEST_MYSQL_URL: mysql+pymysql://magento:magento@127.0.0.1:3306/magento_compare
-          TEST_POSTGRES_URL: postgresql+psycopg2://magento:magento@127.0.0.1:5432/magento_compare
+          TEST_POSTGRES_URL: postgresql+psycopg://magento:magento@127.0.0.1:5432/magento_compare
         run: |
           pytest tests/test_postgres.py -q -rs | tee compare.log
           ! grep "not set" compare.log

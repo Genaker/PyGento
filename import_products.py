@@ -76,6 +76,7 @@ def insert_new_products(conn, entity_table, entries, attribute_set_id, batch_siz
     for chunk in chunked(entries, batch_size):
         rows = [{"attribute_set_id": attribute_set_id, "type_id": type_id, "sku": sku} for sku, type_id in chunk]
         sku_to_id.update(dialect.insert_with_ids(conn, entity_table, rows, "entity_id", "sku"))
+    conn.commit()
     return sku_to_id
 
 
@@ -89,9 +90,9 @@ def upsert_eav_table(conn, table, rows, batch_size):
     """
     if not rows:
         return
-    with conn.begin():
-        for chunk in chunked(rows, batch_size):
-            dialect.upsert(conn, table, chunk, ("entity_id", "attribute_id", "store_id"), "value")
+    for chunk in chunked(rows, batch_size):
+        dialect.upsert(conn, table, chunk, ("entity_id", "attribute_id", "store_id"), "value")
+    conn.commit()
 
 
 def main():

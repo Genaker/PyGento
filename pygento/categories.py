@@ -7,16 +7,20 @@ CODES = ("name", "is_active", "include_in_menu", "url_key", "url_path", "display
 
 
 class Categories(Feature):
-    def load(self, ids, store, depth=0):
+    def load(self, ids, store, depth=0, more=()):
         """id => the category, with `children` for as many levels as `depth` says and with `parents` from the top.
-        For each level two queries, however many categories there are."""
+        For each level two queries, however many categories there are. `more`: other values to read, ("description",)"""
         self._check(store)
-        nodes, level = {}, unique(ids)
+        nodes, level, above = {}, unique(ids), {}
         for step in range(depth + 1):
             rows = self._rows(level) if step == 0 else rows
-            values = self.magento.attributes.values([row["entity_id"] for row in rows], CODES, store["store_id"], CATEGORY)
+            own = [row["entity_id"] for row in rows]
+            # the categories above the first level come with the same query
+            parents = [] if step else [id for id in unique(int(id) for row in rows for id in row["path"].split("/")[2:-1]) if id not in own]
+            values = self.magento.attributes.values(own + parents, (*CODES, *more), store["store_id"], CATEGORY)
+            above.update({id: values[id] for id in parents})
             for row in rows:
-                nodes[row["entity_id"]] = self._category(row, values[row["entity_id"]])
+                nodes[row["entity_id"]] = {**self._category(row, values[row["entity_id"]]), **{code: values[row["entity_id"]].get(code) for code in more}}
             if step:
                 for row in rows:
                     if nodes[row["entity_id"]]["is_active"]:
@@ -27,7 +31,7 @@ class Categories(Feature):
             for id in level:
                 nodes[id]["children"] = []
             rows = self._rows(level, "parent_id")
-        self._add_parents(nodes, store)
+        self._add_parents(nodes, above)
         return nodes
 
     def is_in(self, category, store):
@@ -51,10 +55,7 @@ class Categories(Feature):
                                                     "meta_title", "meta_description")},
         }
 
-    def _add_parents(self, nodes, store):
-        ids = unique(id for node in nodes.values() for id in node["path"][2:-1])
-        unknown = [id for id in ids if id not in nodes]
-        values = self.magento.attributes.values(unknown, ("name", "url_key", "url_path", "is_active"), store["store_id"], CATEGORY)
+    def _add_parents(self, nodes, values):
         known = {**{id: {"id": id, "name": plain(one.get("name")), "url_key": one.get("url_key"), "url_path": one.get("url_path"),
                          "is_active": one.get("is_active") == "1"} for id, one in values.items()}, **nodes}
         for node in nodes.values():

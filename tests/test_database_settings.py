@@ -23,8 +23,8 @@ def _connection(monkeypatch, **settings):
     ({}, "mysql+pymysql://magento:magento@localhost:3306/magento?charset=utf8mb4"),
     ({"DB_DRIVER": ""}, "mysql+pymysql://magento:magento@localhost:3306/magento?charset=utf8mb4"),
     ({"DB_DRIVER": "mysql", "DB_PORT": "3308"}, "mysql+pymysql://magento:magento@localhost:3308/magento?charset=utf8mb4"),
-    ({"DB_DRIVER": "postgres"}, "postgresql+psycopg2://magento:magento@localhost:5432/magento"),
-    ({"DB_DRIVER": "PostgreSQL", "DB_PORT": "5433"}, "postgresql+psycopg2://magento:magento@localhost:5433/magento"),
+    ({"DB_DRIVER": "postgres"}, "postgresql+psycopg://magento:magento@localhost:5432/magento"),
+    ({"DB_DRIVER": "PostgreSQL", "DB_PORT": "5433"}, "postgresql+psycopg://magento:magento@localhost:5433/magento"),
 ])
 def test_connection_string(monkeypatch, settings, expected):
     assert _connection(monkeypatch, **settings).get_connection_string() == expected

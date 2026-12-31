@@ -5,7 +5,6 @@ from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
 
 from pygento import Magento
 from pygento.graphql.app import create_app
@@ -38,12 +37,9 @@ def http(shop):
 def queries(shop):
     """The SQL queries of a test"""
     seen = []
-
-    def note(connection, cursor, statement, *_):
-        seen.append(statement)
-    event.listen(shop.db.engine, "before_cursor_execute", note)
+    shop.db.watch = seen.append
     yield seen
-    event.remove(shop.db.engine, "before_cursor_execute", note)
+    shop.db.watch = None
 
 
 def test_more_products_need_no_more_queries(graphql, queries):
@@ -164,6 +160,96 @@ def test_addresses_of_the_catalog_leave_out_what_is_not_seen_alone(shop):
     assert "joust-duffle-bag.html" in found
     assert not set(hidden.values()) & set(found)
     assert len(shop.urls.of_products_in_catalog(store, 3)) == 3
+
+
+def test_a_category_comes_with_those_above_it_in_two_queries(shop, queries):
+    store = shop.stores.get()
+    shop.categories.load([23], store)
+    queries.clear()
+
+    jackets = shop.categories.load([23], store, more=("description",))[23]
+
+    assert [one["name"] for one in jackets["parents"]] == ["Women", "Tops"]
+    assert "description" in jackets
+    assert len(queries) == 2
+
+
+def test_filters_without_categories_read_no_categories(shop, queries, monkeypatch):
+    store = shop.stores.get()
+    ask = shop.search_server.ask
+
+    def with_categories(store, body):
+        answer = ask(store, body)
+        answer["aggregations"]["categories"]["buckets"] = [{"key": 23, "doc_count": 5}]
+        return answer
+
+    monkeypatch.setattr(shop.search_server, "ask", with_categories)
+    assert [one["code"] for one in shop.search.find(store, [21], with_filters=True)["filters"]] == ["category_uid"]
+    queries.clear()
+
+    assert shop.search.find(store, [21], with_filters=True, category_filter=False)["filters"] == []
+    assert not [one for one in queries if "catalog_category_entity" in one]
+
+
+def test_a_query_takes_lists_empty_lists_percents_and_colons(shop):
+    db = shop.db
+    cast = "CAST(entity_id AS TEXT)" if db.is_postgres else "CAST(entity_id AS CHAR)"
+
+    assert [row["entity_id"] for row in db.select("SELECT entity_id FROM catalog_product_entity WHERE entity_id IN :ids ORDER BY entity_id", ids=(2, 1))] == [1, 2]
+    assert db.select("SELECT entity_id FROM catalog_product_entity WHERE entity_id IN :ids", ids=[]) == []
+    assert db.one("SELECT COUNT(*) AS found FROM catalog_product_entity WHERE entity_id NOT IN :ids", ids=set())["found"] > 2000
+    assert db.one("SELECT sku FROM catalog_product_entity WHERE sku LIKE '24-MB0%' AND sku LIKE :end ORDER BY sku", end="%1")["sku"] == "24-MB01"
+    assert db.one(f"SELECT {cast} AS id, '10:30' AS hour, 'a:b' AS text FROM catalog_product_entity WHERE entity_id = :id", id=1) == {
+        "id": "1", "hour": "10:30", "text": "a:b"}
+    if db.is_postgres:
+        assert db.one("SELECT entity_id::text AS id FROM catalog_product_entity WHERE entity_id = :id", id=1) == {"id": "1"}
+
+
+def test_a_broken_connection_is_replaced(shop):
+    from pygento.database import Database
+
+    db = Database.connect(shop.db.engine.url.render_as_string(hide_password=False), pool_size=1)
+    db.select("SELECT 1 AS one")
+    connection = db.engine.raw_connection()
+    connection.dbapi_connection.close()  # as if the server dropped it
+    connection.close()
+
+    with pytest.raises(Exception):  # noqa: B017 -- each driver has its own error
+        db.select("SELECT 1 AS one")
+    assert db.select("SELECT 1 AS one") == [{"one": 1}]
+
+
+def test_a_read_leaves_no_transaction_open(shop):
+    shop.db.select("SELECT 1 AS one")
+    connection = shop.db.engine.raw_connection()
+    try:
+        raw = connection.dbapi_connection
+        assert raw.autocommit if shop.db.is_postgres else raw.get_autocommit()
+    finally:
+        connection.close()
+
+
+def test_postgres_keeps_the_plan_of_a_repeated_query(shop):
+    if not shop.db.is_postgres:
+        pytest.skip("Postgres only")
+    for _ in range(7):
+        shop.db.select("SELECT sku FROM catalog_product_entity WHERE entity_id IN :ids", ids=[1, 2, 3])
+
+    kept = shop.db.select("SELECT statement FROM pg_prepared_statements WHERE statement LIKE :text", text="SELECT sku FROM catalog_product_entity%")
+
+    assert len(kept) == 1
+
+
+def test_plans_can_be_switched_off(shop):
+    if not shop.db.is_postgres:
+        pytest.skip("Postgres only")
+    from pygento.database import Database
+
+    db = Database.connect(shop.db.engine.url.render_as_string(hide_password=False), pool_size=1, prepared=False)
+    for _ in range(7):
+        db.select("SELECT sku FROM catalog_product_entity WHERE entity_id IN :ids", ids=[1, 2, 3])
+
+    assert db.select("SELECT COUNT(*) AS kept FROM pg_prepared_statements")[0]["kept"] == 0
 
 
 def test_sql_is_written_only_in_the_library_classes():

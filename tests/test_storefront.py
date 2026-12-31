@@ -6,7 +6,6 @@ import re
 import pytest
 from fakes import KEY, FakeMagentoApi, FakeSearch, token
 from fastapi.testclient import TestClient
-from sqlalchemy import event
 
 from pygento import Magento
 from pygento.storefront.app import create_app
@@ -64,13 +63,9 @@ def browser(shop, api):
 def queries(shop):
     """The SQL queries of a test"""
     seen = []
-
-    def note(connection, cursor, statement, *_):
-        seen.append(statement)
-
-    event.listen(shop.db.engine, "before_cursor_execute", note)
+    shop.db.watch = seen.append
     yield seen
-    event.remove(shop.db.engine, "before_cursor_execute", note)
+    shop.db.watch = None
 
 
 @pytest.fixture(scope="module")
@@ -120,6 +115,18 @@ def test_what_is_not_there_is_a_404_page_of_the_shop(browser, address):
 
 def test_an_account_page_asks_to_log_in(browser):
     assert browser.get("/customer/account").headers["location"] == "/customer/account/login"
+
+
+def test_a_category_page_reads_nothing_twice(browser, queries):
+    browser.get("/women/tops-women.html")  # the menu, the footer, settings and attributes are known from here on
+    queries.clear()
+
+    page = browser.get("/women/tops-women.html").text
+
+    assert '<a href="/women.html">Women</a>' in page and "Jackets" in page
+    assert len([one for one in queries if "FROM catalog_category_entity_" in one]) == 2, "the category with those above, then its children"
+    assert not [one for one in queries if "cms_block" in one], "the footer is remembered"
+    assert len(queries) == len(set(queries))
 
 
 def test_more_products_need_no_more_queries(browser, queries):

@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 # DB_DRIVER -> (SQLAlchemy driver, default port)
 DRIVERS = {
     'mysql': ('mysql+pymysql', '3306'),
-    'postgres': ('postgresql+psycopg2', '5432'),
+    'postgres': ('postgresql+psycopg', '5432'),
 }
 DRIVERS['postgresql'] = DRIVERS['postgres']
 

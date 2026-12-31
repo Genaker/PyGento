@@ -1,6 +1,5 @@
 import re
 
-from pygento.attributes import CATEGORY
 from pygento.errors import NotAnswered, SearchTextNotAnswered
 from pygento.feature import plain, uid, unique
 from pygento.storefront.content import Content
@@ -54,14 +53,13 @@ class Catalog:
     # lists
 
     def category(self, id, store):
-        found = self.magento.categories.load([id], store, depth=1).get(id)
+        found = self.magento.categories.load([id], store, depth=1, more=("description",)).get(id)
         if not found or not found["is_active"] or not self.magento.categories.is_in(found, store) or id == store["root_category_id"]:
             return None
-        text = self.magento.attributes.values([id], ["description"], store["store_id"], CATEGORY)[id].get("description")
         urls = self._urls("category", [id, *(one["id"] for one in found["parents"] + found["children"])], store)
         return Category(
             **self._link(found, urls),
-            description=self.content.render(text, store),
+            description=self.content.render(found["description"], store),
             meta_title=found["meta_title"],
             meta_description=found["meta_description"],
             breadcrumbs=[self._link(one, urls) for one in found["parents"]],
@@ -82,7 +80,7 @@ class Catalog:
         categories = [category] if category else []
         try:
             found = self.magento.search.find(
-                store, categories, text, filters=filters, sort=sort, page=page, size=size, with_filters=with_filters
+                store, categories, text, filters=filters, sort=sort, page=page, size=size, with_filters=with_filters, category_filter=False
             )
         except SearchTextNotAnswered:
             return listing
@@ -90,7 +88,7 @@ class Catalog:
         listing.items = self.cards(products, store)
         listing.total = found["total"]
         listing.pages = -(-found["total"] // size)
-        listing.filters = [self._filter(one) for one in found["filters"] if one["code"] != "category_uid"]
+        listing.filters = [self._filter(one) for one in found["filters"]]
         return listing
 
     def _sorts(self, store, category, text):
@@ -248,8 +246,13 @@ class Catalog:
         return self.page(store, str(self.magento.stores.config("web/default/cms_home_page", store, "home")).split("|")[0])
 
     def block(self, identifier, store):
-        block = self.magento.cms.blocks([identifier], store).get(identifier)
-        return self.content.render(block["content"], store) if block else ""
+        """A CMS block as HTML, remembered for a minute"""
+
+        def load():
+            block = self.magento.cms.blocks([identifier], store).get(identifier)
+            return self.content.render(block["content"], store) if block else ""
+
+        return self.magento.db.remember(("storefront block", identifier, store["store_id"]), load, 60)
 
     def route(self, url, store):
         plain = re.fullmatch(r"/?catalog/(product|category)/view/id/(\d{1,9})/?", url)

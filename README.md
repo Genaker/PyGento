@@ -33,6 +33,7 @@ data, never half an answer, so a gateway can send that request to Magento.
 | `OPENSEARCH_URL` | `http://user:password@host:9200`; without it the address from Magento's admin |
 | `MAGENTO_CRYPT_KEY` | `crypt/key` of `app/etc/env.php`, to check the tokens of customers (`Authorization: Bearer ...`), who then get the prices of their group. Whoever has this key can log in as anybody: keep it secret |
 | `DB_POOL` | database connections of one worker, 10 |
+| `DB_PREPARED` | `0`: Postgres does not keep query plans, for an old PgBouncer in transaction mode |
 
 Not here, ask Magento: cart, checkout and customer data, converted prices and prices with tax, several stocks (MSI), parts
 of bundles and links of downloadable products, videos, Adobe Commerce.
@@ -87,7 +88,9 @@ Why it is fast, and what to keep in mind:
 - A query text is parsed and checked once in each worker: send values as `variables`, not inside the text.
 - Python uses one processor core for each worker: start as many workers as there are cores. Workers x `DB_POOL` must be
   below the connection limit of the database.
-- PyMySQL is written in Python, psycopg2 in C: the same rows are read faster from Postgres.
+- PyMySQL is written in Python, psycopg 3 in C: the same rows are read faster from Postgres. Postgres also keeps the plan
+  of a query that a connection has sent five times. Behind a PgBouncer older than 1.21 in transaction mode set
+  `DB_PREPARED=0`.
 
 `tests/test_same_as_magento.py` asks a real Magento and PyGento the same and compares every value; GitHub does it with
 Magento 2.4.9 for every push. With your own store: `MAGENTO_GRAPHQL_URL=https://shop/graphql pytest tests/test_same_as_magento.py`.
@@ -231,6 +234,19 @@ requests, the servers taking turns; then 8 clients at once.
 | Search | 34 ms | 124/s |
 | CMS page | 4 ms | 1081/s |
 
+The two tables above were measured before the library moved to SQLAlchemy 2 and psycopg 3. That move, queries sent
+straight to the driver and reading nothing twice made the same pages faster (inside one worker, median of 60 requests,
+the same HTML byte for byte):
+
+| | MySQL before | MySQL now | Postgres before | Postgres now |
+|---|---|---|---|---|
+| Home page | 16 ms | 14 ms | 14 ms | 11 ms |
+| Category, 12 products and filters | 32 ms | 26 ms | 25 ms | 19 ms |
+| Category with a filter | 32 ms | 26 ms | 25 ms | 19 ms |
+| Configurable product | 28 ms | 23 ms | 25 ms | 14 ms |
+| Search | 39 ms | 29 ms | 32 ms | 22 ms |
+| CMS page | 5 ms | 5 ms | 5 ms | 4 ms |
+
 What to keep in mind:
 
 - These are the pages of the catalog. Adding to the cart and the checkout wait for Magento and are as fast as Magento.
@@ -239,7 +255,7 @@ What to keep in mind:
 - A list asks the search engine once, with the counts of all filters. Under many clients the search engine becomes the
   limit: when its queue is full it refuses, and the page is a 503. Give it enough threads, or put a page cache in front.
 - More products on a page need no more queries: a test counts them.
-- The menu is remembered for a minute, settings and attributes for 5 seconds, the sitemap for 10 minutes, in each
+- The menu and the footer block are remembered for a minute, settings and attributes for 5 seconds, the sitemap for 10 minutes, in each
   worker. Prices, stock and products never are.
 - Pages are sent with `Cache-Control: private`, because the cart number and the customer's prices are in them. A page
   cache for guests has to leave out requests with the cookie `shop`.
@@ -326,7 +342,7 @@ PyGento is built on top of SQLAlchemy, providing a clean, Pythonic interface to 
 
 - **Unified Interface**: Works with both Magento Community and Enterprise editions
 - **Type Annotations**: Full type hints for better IDE support and code reliability
-- **Modern Python**: Built with Python 3.8+ and SQLAlchemy 1.4+
+- **Modern Python**: Built with Python 3.10+ and SQLAlchemy 2
 - **Enterprise Support**: Handles the differences between Community and Enterprise editions transparently
 
 ## Installation
@@ -402,7 +418,7 @@ is 3306 or 5432. `DB_CHARSET` is only used for MySQL. In Magento's
 settings.
 
 ```bash
-pip install -r requirements.txt   # includes psycopg2, the Postgres driver
+pip install -r requirements.txt   # includes psycopg 3, the Postgres driver
 uvicorn app:app --reload          # http://localhost:8000
 ```
 
@@ -423,7 +439,7 @@ databases must hold the same store:
 ```bash
 export MAGENTO_EDITION=community
 export TEST_MYSQL_URL=mysql+pymysql://user:password@127.0.0.1:3306/magento
-export TEST_POSTGRES_URL=postgresql+psycopg2://user:password@127.0.0.1:5432/magento
+export TEST_POSTGRES_URL=postgresql+psycopg://user:password@127.0.0.1:5432/magento
 pytest tests/test_postgres.py                # only reads
 TEST_WRITE=1 pytest tests/test_postgres.py   # also imports, use throwaway databases
 ```
@@ -650,7 +666,7 @@ engine.connect()
 The same for Postgres:
 
 ```
-engine = create_engine('postgresql+psycopg2://magento:******@127.0.0.1:5432/magento')
+engine = create_engine('postgresql+psycopg://magento:******@127.0.0.1:5432/magento')
 ```
 
 To make it simple, we configure it to JSON and use it, and read config.json or YML from the original config
@@ -746,12 +762,13 @@ values of the same 24 products, read three ways (median, on one computer):
 
 | How | Queries | MySQL | Postgres |
 |---|---|---|---|
-| The library: `magento.attributes.values(ids, codes, store_id)` | 1 | 2.3 ms | 1.4 ms |
-| Models, only the wanted rows: `session.query(CatalogProductEntityVarchar).filter(...)` for each value table | 3 | 5.7 ms | 3.3 ms |
-| Models, through the relations of each product: `product.varchar`, `product.decimal`, `product.intager` | 73 | 48.8 ms | 37.4 ms |
+| The library: `magento.attributes.values(ids, codes, store_id)` | 1 | 2.7 ms | 1.2 ms |
+| Models, only the wanted rows: `session.query(CatalogProductEntityVarchar).filter(...)` for each value table | 3 | 5.6 ms | 3.5 ms |
+| Models, the relations loaded together: `.options(selectinload(Product.varchar), ...)` | 4 | 8.3 ms | 5.6 ms |
+| Models, the relations of each product one by one: `product.varchar`, `product.decimal`, `product.intager` | 73 | 45.3 ms | 34.0 ms |
 
-The relations of a product are `lazy='dynamic'`, so they cannot be loaded for many products at once: for a list, ask the
-value tables as in the second row.
+For a list of products load the relations together, as in the third row: without `selectinload` every product asks for
+each of its value tables.
 
 # Performace
 According to the performace test, PyGento returns 1-20 order data in 1ms when Magento requires 200+ ms

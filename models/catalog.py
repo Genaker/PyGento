@@ -6,7 +6,7 @@ from sqlalchemy import Column, DECIMAL, Date, DateTime, Float, ForeignKey, Index
 logger = logging.getLogger(__name__)
 from sqlalchemy.dialects.mysql import BIGINT, INTEGER, MEDIUMTEXT, SMALLINT
 from sqlalchemy.orm import relationship, backref
-from sqlalchemy.ext.declarative import declarative_base, declared_attr
+from sqlalchemy.orm import declarative_base, declared_attr
 from models.base import EntityIdMixin
 
 Base = declarative_base()
@@ -141,7 +141,6 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 primaryjoin="CatalogProductEntityVarchar.row_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityVarchar.row_id]",
                 back_populates='product',
-                lazy='dynamic'
             )
         else:
             return relationship(
@@ -149,7 +148,6 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 primaryjoin="CatalogProductEntityVarchar.entity_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityVarchar.entity_id]",
                 back_populates='product',
-                lazy='dynamic'
             )
     
     @declared_attr
@@ -163,14 +161,12 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 "CatalogProductEntityDecimal",
                 primaryjoin="CatalogProductEntityDecimal.row_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityDecimal.row_id]",
-                lazy='dynamic'
             )
         else:
             return relationship(
                 "CatalogProductEntityDecimal",
                 primaryjoin="CatalogProductEntityDecimal.entity_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityDecimal.entity_id]",
-                lazy='dynamic'
             )
     
     @declared_attr
@@ -184,14 +180,12 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 "CatalogProductEntityDatetime",
                 primaryjoin="CatalogProductEntityDatetime.row_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityDatetime.row_id]",
-                lazy='dynamic'
             )
         else:
             return relationship(
                 "CatalogProductEntityDatetime",
                 primaryjoin="CatalogProductEntityDatetime.entity_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityDatetime.entity_id]",
-                lazy='dynamic'
             )
 
     # datetime_attributes relationship removed; use product on the attribute backend side only
@@ -208,7 +202,6 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 primaryjoin="CatalogProductEntityText.row_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityText.row_id]",
                 back_populates='product',
-                lazy='dynamic'
             )
         else:
             return relationship(
@@ -216,7 +209,6 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 primaryjoin="CatalogProductEntityText.entity_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityText.entity_id]",
                 back_populates='product',
-                lazy='dynamic'
             )
     
     @declared_attr
@@ -231,7 +223,6 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 primaryjoin="CatalogProductEntityInt.row_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityInt.row_id]",
                 viewonly=True,
-                lazy='dynamic',
                 back_populates='product'
             )
         else:
@@ -240,7 +231,6 @@ class CatalogProductEntity(Base, EntityIdMixin):
                 primaryjoin="CatalogProductEntityInt.entity_id == CatalogProductEntity.entity_id",
                 foreign_keys="[CatalogProductEntityInt.entity_id]",
                 viewonly=True,
-                lazy='dynamic',
                 back_populates='product'
             )
     

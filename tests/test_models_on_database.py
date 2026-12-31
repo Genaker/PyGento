@@ -121,6 +121,23 @@ def test_a_product_has_its_values_websites_and_pictures(session, magento):
     assert len(product.gallery) > 0
 
 
+def test_the_values_of_many_products_load_together(session, engine):
+    from sqlalchemy import event
+    from sqlalchemy.orm import selectinload
+
+    from models.catalog import CatalogProductEntity as Product
+
+    queries = []
+    event.listen(engine, "before_cursor_execute", lambda *call: queries.append(call[2]))
+    relations = (Product.varchar, Product.decimal, Product.intager, Product.text, Product.datetime)
+
+    products = session.query(Product).order_by(Product.entity_id).limit(24).options(*map(selectinload, relations)).all()
+    names = [len(product.varchar) for product in products]
+
+    assert len(products) == 24 and min(names) > 0
+    assert len(queries) == 6, "the products and one query for each of the five value tables"
+
+
 def test_a_variant_knows_its_configurable_product(session, magento):
     from models.catalog import CatalogProductSuperLink
 

@@ -36,5 +36,6 @@ class Magento:
 
         if not url and db_connection.is_enterprise_edition():
             raise ValueError("PyGento's GraphQL is for Magento Open Source: Adobe Commerce links its tables in another way")
-        db = Database.connect(url or db_connection.get_connection_string(), pool_size=int(os.getenv("DB_POOL", "10")))
+        db = Database.connect(url or db_connection.get_connection_string(), pool_size=int(os.getenv("DB_POOL", "10")),
+                              prepared=os.getenv("DB_PREPARED", "1") != "0")
         return cls(db, os.getenv("MAGENTO_CRYPT_KEY"), **options)

@@ -2,7 +2,7 @@
 from sqlalchemy import Column, DECIMAL, Date, DateTime, ForeignKey, Index, String, TIMESTAMP, text
 from sqlalchemy.dialects.mysql import BIGINT, DECIMAL, INTEGER, SMALLINT
 from sqlalchemy.orm import relationship
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
 metadata = Base.metadata

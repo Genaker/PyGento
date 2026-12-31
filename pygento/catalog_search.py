@@ -54,12 +54,13 @@ class CatalogSearch(Feature):
     """Which products are in a category or are found by a text, in which order, and their filters: from Magento's own
     search index, with the queries that Magento sends."""
 
-    def find(self, store, categories=(), text=None, skus=(), filters=None, sort=None, page=1, size=12, with_filters=False):
+    def find(self, store, categories=(), text=None, skus=(), filters=None, sort=None, page=1, size=12, with_filters=False, category_filter=True):
         """{ids, total, visibilities, filters}
 
         filters: {"color": ["49", "50"], "price": (10, 50)}, option ids and prices; None is no limit
         sort: position, name, price or relevance; "-price" is from the largest
         with_filters: count the products of every option too, [{code, label, position, options: [{value, label, count}]}]
+        category_filter: False leaves the categories out of the filters, and nothing is read for them
         """
         layers = self.layers(store)
         visibilities = IN_SEARCH if text else IN_CATALOG
@@ -84,7 +85,7 @@ class CatalogSearch(Feature):
         })
         total = answer["hits"]["total"]["value"]
         return {"ids": [int(hit["_id"]) for hit in answer["hits"]["hits"]], "total": total, "visibilities": visibilities,
-                "filters": self._filters(layers, answer["aggregations"], store) if with_filters and total else []}
+                "filters": self._filters(layers, answer["aggregations"], store, category_filter) if with_filters and total else []}
 
     def layers(self, store):
         """code => the attribute, those with "Use in Layered Navigation" """
@@ -140,7 +141,7 @@ class CatalogSearch(Feature):
             counts.update({f"price_{step}": {"histogram": {"field": price, "interval": step, "min_doc_count": 1}} for step in STEPS})
         return counts
 
-    def _filters(self, layers, found, store):
+    def _filters(self, layers, found, store, category_filter):
         names = self.magento.attributes.labels(store["store_id"])
         buckets = {code: {str(one["key"]): one["doc_count"] for one in found[f"layer_{code}"]["buckets"]} for code in layers if code != "price"}
         options = self.magento.attributes.options(
@@ -150,7 +151,8 @@ class CatalogSearch(Feature):
             steps = self._price_steps(found)
             result.append({"code": "price", "label": names.get(layers["price"]["id"]) or layers["price"]["label"],
                            "position": layers["price"]["position"], "options": steps})
-        result.append({"code": "category_uid", "label": "Category", "position": None, "options": self._categories(found, store)})
+        if category_filter:
+            result.append({"code": "category_uid", "label": "Category", "position": None, "options": self._categories(found, store)})
         for code, counts in buckets.items():
             layer = layers[code]
             known = {"0": "No", "1": "Yes"} if layer["input"] == "boolean" else {

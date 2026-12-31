@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, DateTime, Text, ForeignKey, Index, Table, event, and_
-from sqlalchemy.ext.declarative import declared_attr, declarative_base
+from sqlalchemy.orm import declared_attr, declarative_base
 from sqlalchemy.orm import relationship, backref, configure_mappers, mapper
 from sqlalchemy.sql.expression import text
 import logging

@@ -16,15 +16,14 @@ IMPORTER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 
 def _delete_fixture_products(engine, metadata):
     product_table = metadata.tables["catalog_product_entity"]
-    with engine.connect() as conn:
+    with engine.begin() as conn:
         ids = [row.entity_id for row in conn.execute(select(product_table.c.entity_id).where(product_table.c.sku.like(f"{SKU_PREFIX}%")))]
         if not ids:
             return
-        with conn.begin():
-            for table_name in ["catalog_product_entity_varchar", "catalog_product_entity_int", "catalog_product_entity_decimal", "catalog_product_entity_text", "catalog_product_entity_datetime"]:
-                table = metadata.tables[table_name]
-                conn.execute(table.delete().where(table.c.entity_id.in_(ids)))
-            conn.execute(product_table.delete().where(product_table.c.entity_id.in_(ids)))
+        for table_name in ["catalog_product_entity_varchar", "catalog_product_entity_int", "catalog_product_entity_decimal", "catalog_product_entity_text", "catalog_product_entity_datetime"]:
+            table = metadata.tables[table_name]
+            conn.execute(table.delete().where(table.c.entity_id.in_(ids)))
+        conn.execute(product_table.delete().where(product_table.c.entity_id.in_(ids)))
 
 
 def _run_importer(*args):

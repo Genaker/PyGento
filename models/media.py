@@ -2,7 +2,7 @@
 from sqlalchemy import Column, ForeignKey, String, TIMESTAMP, Table, text
 from sqlalchemy.dialects.mysql import INTEGER
 from sqlalchemy.orm import relationship
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
 metadata = Base.metadata

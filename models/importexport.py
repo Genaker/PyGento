@@ -1,7 +1,7 @@
 # coding: utf-8
 from sqlalchemy import Column, String, text
 from sqlalchemy.dialects.mysql import INTEGER, LONGTEXT
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
 metadata = Base.metadata
