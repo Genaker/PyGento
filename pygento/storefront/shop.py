@@ -21,7 +21,7 @@ class Shop:
 
     @classmethod
     def of(cls, magento, settings, payments, api=None):
-        shop = cls(magento, settings, Catalog(magento), Payments(payments, magento))
+        shop = cls(magento, settings, Catalog(magento, settings.ai), Payments(payments, magento))
         api = api or (MagentoApi(settings.magento_url) if settings.magento_url else None)
         if api:
             shop.carts = Carts(api, magento.db, shop.payments)

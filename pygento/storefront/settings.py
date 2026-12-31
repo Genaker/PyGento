@@ -10,6 +10,7 @@ class Settings:
     store: str = ""  # code of the store view, the default one without it
     theme: str = ""  # folder with templates/ and static/ of your own
     secure_cookie: bool = True
+    ai: bool = False  # similar products, products bought together and search by meaning
 
     def __post_init__(self):
         if self.magento_url and len(self.secret) < 32:
@@ -24,4 +25,5 @@ class Settings:
             store=os.getenv("STOREFRONT_STORE", ""),
             theme=os.getenv("STOREFRONT_THEME", ""),
             secure_cookie=os.getenv("STOREFRONT_SECURE_COOKIE", "1") != "0",
+            ai=os.getenv("STOREFRONT_AI", "0") == "1",
         )

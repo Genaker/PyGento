@@ -78,7 +78,10 @@ def search(request: Request, by: By, show: Show):
     text = request.query_params.get("q", "").strip()[:128]
     if not text:
         return RedirectResponse("/", 302)
-    return show.page(request, by, "search.html", text=text, **listing_of(request, by, text=text))
+    found = listing_of(request, by, text=text)
+    listing = found["listing"]
+    meant = by.shop.catalog.by_meaning(text, by.store, without={one.id for one in listing.items}) if listing.page == 1 else None
+    return show.page(request, by, "search.html", text=text, meant=meant, **found)
 
 
 @pages.get("/robots.txt")

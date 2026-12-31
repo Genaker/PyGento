@@ -1,3 +1,4 @@
+from pygento.ai import BoughtTogether, Meaning
 from pygento.attributes import Attributes
 from pygento.catalog_search import CatalogSearch, SearchServer
 from pygento.categories import Categories
@@ -17,6 +18,7 @@ FEATURES = {
     "stores": Stores, "attributes": Attributes, "urls": Urls, "categories": Categories, "products": Products,
     "prices": Prices, "stock": Stock, "variants": Variants, "images": Images, "reviews": Reviews,
     "search": CatalogSearch, "search_server": SearchServer, "cms": Cms, "customers": Customers,
+    "meaning": Meaning, "bought_together": BoughtTogether,
 }
 
 

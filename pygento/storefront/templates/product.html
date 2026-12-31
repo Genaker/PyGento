@@ -75,6 +75,8 @@
   {% endfor %}
 </section>
 {% endif %}
+{% if product.bought_together %}<section><h2>Bought together</h2>{{ show.cards(product.bought_together) }}</section>{% endif %}
+{% if product.similar %}<section><h2>Similar products</h2>{{ show.cards(product.similar) }}</section>{% endif %}
 {% if product.related %}<section><h2>Related products</h2>{{ show.cards(product.related) }}</section>{% endif %}
 {% if product.upsell %}<section><h2>You may also like</h2>{{ show.cards(product.upsell) }}</section>{% endif %}
 {% endblock %}

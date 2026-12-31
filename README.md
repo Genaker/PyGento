@@ -135,6 +135,7 @@ Nothing is written to the database and no table is changed. Without `MAGENTO_URL
 | `STOREFRONT_STORE` | code of the store view; the default one without it |
 | `STOREFRONT_THEME` | a folder with your own `templates/` and `static/` |
 | `STOREFRONT_SECURE_COOKIE` | `0` only on a computer without https |
+| `STOREFRONT_AI` | `1` turns on similar products, products bought together and search by meaning, see [AI features](#ai-features) |
 
 ### JSON API
 
@@ -254,6 +255,65 @@ Wishlist, compare, reviews form, newsletter, address book and password reset; bu
 products with custom options are shown, and bought on Magento's own page; online payments until their class is written;
 converted prices and prices with tax, several stocks (MSI), Adobe Commerce. Widgets in CMS texts are PHP classes of
 Magento and leave nothing; links, pictures and blocks are rendered.
+
+## AI features
+
+Three features that the shop learns from its own catalog and orders. They are ready-made: one setting turns them on.
+
+| Feature | Where a shopper sees it | What it is made of |
+|---|---|---|
+| Similar products | the product page, `similar` in `/api/products/{sku}` | the names and descriptions of the products, compared by meaning |
+| Search by meaning | "Close in meaning" on the search page, `/api/meaning?q=` | the same; "something to carry a laptop to work" finds bags |
+| Bought together | the product page, `bought_together` in `/api/products/{sku}` | Magento's own orders of the last year |
+
+```bash
+pip install -r requirements-ai.txt    # fastembed and numpy
+python -m pygento.ai                  # the indexer: reads the catalog and the orders once
+STOREFRONT_AI=1 uvicorn pygento.storefront.app:app --port 4100 --workers 4
+```
+
+The model is local. It is a small open model (`BAAI/bge-small-en-v1.5`, 64 MB) that runs on the processor of the
+server: no key, no other service, and no text of the shop leaves the server. It is for English shops.
+
+It works like an indexer, so the pages stay fast. The heavy part runs ahead of time: the indexer turns every product
+into a row of numbers and saves them in a file that all workers read, and reads which products share orders. A page
+then only looks into what is ready. Only the search by meaning asks the model, once, for the words of the shopper.
+
+| On the demo store (187 products), one process | Time |
+|---|---|
+| The indexer, the whole catalog | 4 to 5 s, once |
+| Similar products of a product | 0.1 ms, without the model and without the database |
+| Bought together of a product | under 0.01 ms |
+| The model, for the words of one search | 5 ms |
+| A product page: without AI, with both blocks | 11 ms, 15 ms (the cards of twelve more products) |
+| A search page: without AI, with "Close in meaning" | 30 ms, 36 ms |
+
+The index is made again when a product is added, removed or saved: the shop notices it within ten minutes and learns
+in the background, and `python -m pygento.ai` from cron or after an import does it at once. A page never waits: while
+the catalog is learned for the first time the blocks are simply not shown. Magento's tables are only read.
+
+| Setting | |
+|---|---|
+| `AI_CACHE` | the folder of the index file, the temporary folder of the system without it |
+| `AI_MODELS` | the folder where the model is kept after the first download |
+
+In your own code they are two features of the library, like the others:
+
+```python
+from pygento import Magento
+
+magento = Magento.connect()
+store = magento.stores.get()
+bag = magento.products.id_of("24-MB01")
+
+magento.meaning.similar([bag], store)            # {14: [12, 13, 8, ...]}, any number of products at once
+magento.meaning.find("something warm for running in winter", store)   # [ids]
+magento.bought_together.of([bag], store)         # {14: [ids]}, the most frequent first
+```
+
+A model of your own goes in place of ours in one method: `class MyMeaning(Meaning)` with `embed(texts)`, then
+`Magento.connect(meaning=MyMeaning)`. Fourteen tests in `tests/test_ai.py` cover the library, the pages and the API on
+MySQL and Postgres; one of them asks the real model.
 
 ## The first JSON API (`test_fastapi.py`)
 

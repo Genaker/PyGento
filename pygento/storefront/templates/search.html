@@ -4,4 +4,5 @@
 {% block content %}
 <h1>Search: {{ text }}</h1>
 {% include "parts/listing.html" %}
+{% if meant %}<section><h2>Close in meaning</h2>{{ show.cards(meant) }}</section>{% endif %}
 {% endblock %}

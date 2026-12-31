@@ -86,6 +86,8 @@ class Product(Card):
     categories: list[Link] = []
     related: list[Card] = []
     upsell: list[Card] = []
+    similar: list[Card] = Field([], description="The closest in meaning, with STOREFRONT_AI=1")
+    bought_together: list[Card] = Field([], description="From the same orders, with STOREFRONT_AI=1")
 
 
 class Category(Link):

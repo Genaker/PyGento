@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Requ
 from pygento.errors import NotAnswered
 from pygento.storefront.listing_query import filters_of
 from pygento.storefront.models import (
+    Card,
     Cart,
     Category,
     CmsPage,
@@ -106,6 +107,12 @@ def products(
         code: value for code, value in request.query_params.items() if code not in ("category", "q", "sort", "page", "size", "facets")
     }
     return by.catalog.listing(by.store, category, q, filters_of(others), sort, page, size, facets)
+
+
+@api.get("/meaning", tags=["catalog"])
+def meaning(by: By, q: Annotated[str, Query(min_length=1, max_length=128)], size: Annotated[int, Query(ge=1, le=24)] = 12) -> list[Card]:
+    """Products by the meaning of a text: "something warm for running in winter". Needs STOREFRONT_AI=1."""
+    return found(by.catalog.by_meaning(q, by.store, size))
 
 
 @api.get("/products/{sku:path}", tags=["catalog"])

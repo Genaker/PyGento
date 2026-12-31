@@ -3,7 +3,9 @@
 import re
 import time
 import uuid
+import zlib
 
+from pygento.ai import Meaning
 from pygento.customers import encode
 from pygento.feature import Feature
 from pygento.storefront.magento_api import Refused
@@ -256,3 +258,21 @@ class FakeMagentoApi:
             if one["selected_options"]
             else None,
         }
+
+
+class FakeMeaning(Meaning):
+    """Texts are close when they share words: no model is needed"""
+
+    least = 0.2
+    question = ""
+    embedded = 0
+
+    def embed(self, texts):
+        import numpy
+
+        self.embedded += len(texts)
+        rows = numpy.zeros((len(texts), 4096), dtype=numpy.float32)
+        for row, text in enumerate(texts):
+            for word in re.findall(r"[a-z]{3,}", text.lower()):
+                rows[row, zlib.crc32(word.encode()) % 4096] += 1
+        return rows / numpy.maximum(numpy.linalg.norm(rows, axis=1, keepdims=True), 1e-9)

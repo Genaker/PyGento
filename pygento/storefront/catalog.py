@@ -41,13 +41,15 @@ VISIBLE = (2, 3, 4)
 SORTS = {"name", "price"}
 LAST_RESULT = 10000  # the search engine goes no further
 COLOR = 1
+SUGGESTED = 6
 
 
 class Catalog:
     """What a visitor sees of the catalog. `store` is the store view with the visitor's customer group."""
 
-    def __init__(self, magento):
+    def __init__(self, magento, ai=False):
         self.magento = magento
+        self.ai = ai
         self.content = Content(magento)
 
     # lists
@@ -128,6 +130,31 @@ class Catalog:
         id = self.magento.products.id_of(sku)
         return self.product(id, store) if id else None
 
+    def by_meaning(self, text, store, size=SUGGESTED, without=()):
+        """Products that answer the text by its meaning; None when the shop does not do it."""
+        if not self.ai:
+            return None
+        if not self.magento.meaning.ready(store):
+            return []
+        ids = [id for id in self.magento.meaning.find(text[:128], store, size + len(without)) if id not in without]
+        return self.cards(self.magento.products.load(ids[:size], store, IN_CARD, VISIBLE), store)
+
+    def _suggested(self, ids, store):
+        """similar and bought_together: product => cards. They are read from what is learned ahead, a page never waits for it."""
+        if not self.ai:
+            return {}
+        meaning, together = self.magento.meaning, self.magento.bought_together
+        found = {
+            "similar": meaning.similar(ids, store, SUGGESTED * 2) if meaning.ready(store) else {},
+            "bought_together": together.of(ids, store, SUGGESTED * 2) if together.ready(store) else {},
+        }
+        others = unique(other for by in found.values() for some in by.values() for other in some)
+        cards = {card.id: card for card in self.cards(self.magento.products.load(others, store, IN_CARD), store)}
+        return {
+            name: {id: [cards[other] for other in some if other in cards][:SUGGESTED] for id, some in by.items()}
+            for name, by in found.items()
+        }
+
     def cards(self, products, store):
         urls = self._urls("product", [one["id"] for one in products], store)
         return [Card(**self._card(one, urls, store)) for one in products]
@@ -137,6 +164,7 @@ class Catalog:
         cards = {card.id: card for card in self.cards(list({one["id"]: one for one in inside}.values()), store)}
         urls = self._urls("product", [one["id"] for one in products], store)
         paths = self._urls("category", unique(category["id"] for one in products for category in one["categories"]), store)
+        suggested = self._suggested([one["id"] for one in products], store)
         for one in products:
             card = self._card(one, urls, store)
             yield Product(
@@ -159,6 +187,7 @@ class Catalog:
                 categories=[self._link(category, paths) for category in self._deepest_last(one["categories"])],
                 related=[cards[other["id"]] for other in one["related"]],
                 upsell=[cards[other["id"]] for other in one["upsell"]],
+                **{name: cards.get(one["id"], []) for name, cards in suggested.items()},
             )
 
     def _deepest_last(self, categories):

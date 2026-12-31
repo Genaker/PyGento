@@ -235,7 +235,7 @@ def test_postgres_keeps_the_plan_of_a_repeated_query(shop):
     for _ in range(7):
         shop.db.select("SELECT sku FROM catalog_product_entity WHERE entity_id IN :ids", ids=[1, 2, 3])
 
-    kept = shop.db.select("SELECT statement FROM pg_prepared_statements WHERE statement LIKE :text", text="SELECT sku FROM catalog_product_entity%")
+    kept = shop.db.select("SELECT statement FROM pg_prepared_statements WHERE statement LIKE :text", text="SELECT sku FROM catalog_product_entity WHERE entity_id IN%")
 
     assert len(kept) == 1
 

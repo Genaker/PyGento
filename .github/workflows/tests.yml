@@ -40,13 +40,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}", cache: pip }
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -r requirements-ai.txt
       - name: Style of the storefront
         if: matrix.python == '3.13'
         run: |
           pip install ruff==0.17.8
-          ruff check pygento/storefront tests/fakes.py tests/test_storefront.py tests/test_storefront_live.py
-          ruff format --check pygento/storefront
+          ruff check pygento/storefront pygento/ai.py tests/fakes.py tests/test_ai.py tests/test_storefront.py tests/test_storefront_live.py
+          ruff format --check pygento/storefront pygento/ai.py tests/test_ai.py
       - name: Tests without a database
         run: DB_PORT=1 pytest tests -q -rs
       - name: The same demo store in both databases
