@@ -7,6 +7,7 @@ It places orders and creates a customer: only for a shop made for tests.
 
 import os
 import re
+import time
 import uuid
 
 import pytest
@@ -112,5 +113,6 @@ def test_a_customer_logs_in_on_the_pages(browser):
     browser.post("/customer/account/logout")
     assert browser.get("/customer/account").headers["location"] == "/customer/account/login"
     assert browser.post("/customer/account/login", data={**login, "password": "Wrong-123-abc"}).status_code == 422
+    time.sleep(1.1)  # Magento refuses a token that it made in the second of the logout
     assert browser.post("/customer/account/login", data=login).headers["location"] == "/customer/account"
     assert "Cart <b>1</b>" in browser.get("/").text  # the cart of the customer is still there
