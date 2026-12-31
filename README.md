@@ -279,18 +279,29 @@ It works like an indexer, so the pages stay fast. The heavy part runs ahead of t
 into a row of numbers and saves them in a file that all workers read, and reads which products share orders. A page
 then only looks into what is ready. Only the search by meaning asks the model, once, for the words of the shopper.
 
-| On the demo store (187 products), one process | Time |
+| The indexer, on a laptop with an ordinary Intel processor, no graphics card | Time |
 |---|---|
-| The indexer, the whole catalog | 4 to 5 s, once |
+| The model is loaded into memory | 1.3 s, once for a process |
+| One product is turned into numbers | 20 ms |
+| The demo catalog, 187 products | 3.8 s: 49 products a second |
+| 10,000 products, estimated | about 3.5 min |
+| 100,000 products, estimated | about 33 min the first time, 154 MB of memory |
+
+| On a page of the shop | Time |
+|---|---|
 | Similar products of a product | 0.1 ms, without the model and without the database |
 | Bought together of a product | under 0.01 ms |
 | The model, for the words of one search | 5 ms |
 | A product page: without AI, with both blocks | 11 ms, 15 ms (the cards of twelve more products) |
 | A search page: without AI, with "Close in meaning" | 30 ms, 36 ms |
 
-The index is made again when a product is added, removed or saved: the shop notices it within ten minutes and learns
-in the background, and `python -m pygento.ai` from cron or after an import does it at once. A page never waits: while
-the catalog is learned for the first time the blocks are simply not shown. Magento's tables are only read.
+The times depend on the server: a newer processor is faster, a graphics card many times faster. None is needed.
+
+Run the indexer at night, when there are no shoppers: `0 3 * * * python -m pygento.ai`. Only the products whose
+name or description changed are given to the model again, the others keep their numbers, so after the first night
+it takes seconds. Without cron the shop notices a changed product within ten minutes and learns in the background.
+A page never waits: while the catalog is learned for the first time the blocks are simply not shown. Magento's
+tables are only read.
 
 | Setting | |
 |---|---|
@@ -312,7 +323,7 @@ magento.bought_together.of([bag], store)         # {14: [ids]}, the most frequen
 ```
 
 A model of your own goes in place of ours in one method: `class MyMeaning(Meaning)` with `embed(texts)`, then
-`Magento.connect(meaning=MyMeaning)`. Fourteen tests in `tests/test_ai.py` cover the library, the pages and the API on
+`Magento.connect(meaning=MyMeaning)`. Fifteen tests in `tests/test_ai.py` cover the library, the pages and the API on
 MySQL and Postgres; one of them asks the real model.
 
 ## The first JSON API (`test_fastapi.py`)

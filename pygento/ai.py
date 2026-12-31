@@ -4,12 +4,14 @@ Meaning needs `pip install -r requirements-ai.txt`. The model is small, runs on 
 and nothing leaves it: no keys and no other service.
 """
 
+import glob
 import hashlib
 import os
 import re
 import tempfile
 import threading
 import time
+import zlib
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -69,6 +71,7 @@ class Index:
     ids: object  # the products, as numpy arrays of the same length
     visibility: object
     vectors: object
+    marks: object  # of the text of each product: a product is given to the model again only when its text changes
 
 
 class Meaning(Learned):
@@ -115,9 +118,10 @@ class Meaning(Learned):
         version = self._version(store)
         if before and before.version == version:
             return before
-        return self._saved(version) or self._save(self._read(store, version))
+        return self._saved(store, version) or self._save(store, self._read(store, version, before or self._saved(store)))
 
-    def _read(self, store, version):
+    def _read(self, store, version, before):
+        """Only the products whose text is new are given to the model; the others keep their rows."""
         import numpy
 
         rows = self.db.select(
@@ -126,12 +130,21 @@ class Meaning(Learned):
             store=store["store_id"],
         )
         ids = [row["product_id"] for row in rows]
-        vectors = [self.embed(self._texts(ids[at : at + 1000], store)) for at in range(0, len(ids), 1000)]
+        texts = [text for at in range(0, len(ids), 1000) for text in self._texts(ids[at : at + 1000], store)]
+        marks = [zlib.crc32(f"{self.model} {text}".encode()) for text in texts]
+        kept = dict(zip(zip(before.ids.tolist(), before.marks.tolist(), strict=True), before.vectors, strict=True)) if before else {}
+        vectors = [kept.get(key) for key in zip(ids, marks, strict=True)]
+        new = [place for place, vector in enumerate(vectors) if vector is None]
+        for at in range(0, len(new), 1000):
+            places = new[at : at + 1000]
+            for place, vector in zip(places, self.embed([texts[place] for place in places]), strict=True):
+                vectors[place] = vector
         return Index(
             version,
             numpy.array(ids, dtype=numpy.int64),
             numpy.array([row["visibility"] for row in rows], dtype=numpy.int8),
-            numpy.concatenate(vectors) if vectors else numpy.zeros((0, 1), dtype=numpy.float32),
+            numpy.stack(vectors) if vectors else numpy.zeros((0, 1), dtype=numpy.float32),
+            numpy.array(marks, dtype=numpy.int64),
         )
 
     def _texts(self, ids, store):
@@ -146,30 +159,39 @@ class Meaning(Learned):
     def _version(self, store):
         """Changes when a product is added, removed or saved"""
         row = self.db.one("SELECT COUNT(*) AS products, MAX(updated_at) AS changed FROM catalog_product_entity")
-        return hashlib.sha1(f"{self.model} {self.length} {store['store_id']} {row['products']} {row['changed']}".encode()).hexdigest()[:16]
+        return hashlib.sha1(f"{self.model} {self.length} {row['products']} {row['changed']}".encode()).hexdigest()[:16]
 
-    def _file(self, version):
+    def _folder(self):
         folder = os.getenv("AI_CACHE") or os.path.join(tempfile.gettempdir(), "pygento-ai")
         os.makedirs(folder, exist_ok=True)
-        return os.path.join(folder, f"meaning-{version}.npz")
+        return folder
 
-    def _saved(self, version):
+    def _files(self, store):
+        """The files of the store, the newest first"""
+        return sorted(glob.glob(os.path.join(self._folder(), f"meaning-{store['store_id']}-*.npz")), key=os.path.getmtime, reverse=True)
+
+    def _saved(self, store, version=None):
+        """The index of this version, or without a version the last one that was saved"""
         import numpy
 
+        path = os.path.join(self._folder(), f"meaning-{store['store_id']}-{version}.npz") if version else next(iter(self._files(store)), "")
         try:
-            with numpy.load(self._file(version)) as saved:
-                return Index(version, saved["ids"], saved["visibility"], saved["vectors"])
+            with numpy.load(path) as saved:
+                name = os.path.basename(path)[:-4].split("-")[-1]
+                return Index(name, saved["ids"], saved["visibility"], saved["vectors"], saved["marks"])
         except (OSError, ValueError, KeyError):
             return None
 
-    def _save(self, index):
-        """Every worker of the server reads the same file; it is put in place whole."""
+    def _save(self, store, index):
+        """Every worker of the server reads the same file; it is put in place whole, and the older ones are removed."""
         import numpy
 
-        path = self._file(index.version)
-        with tempfile.NamedTemporaryFile(dir=os.path.dirname(path), suffix=".npz", delete=False) as file:
-            numpy.savez(file, ids=index.ids, visibility=index.visibility, vectors=index.vectors)
+        path = os.path.join(self._folder(), f"meaning-{store['store_id']}-{index.version}.npz")
+        with tempfile.NamedTemporaryFile(dir=self._folder(), suffix=".tmp", delete=False) as file:
+            numpy.savez(file, ids=index.ids, visibility=index.visibility, vectors=index.vectors, marks=index.marks)
         os.replace(file.name, path)
+        for old in self._files(store)[1:]:
+            os.remove(old)
         return index
 
     def _seen(self, index, visibilities):

@@ -85,6 +85,25 @@ def test_the_catalog_is_embedded_once_and_another_worker_reads_the_file(shop, st
     assert worker.meaning.learn(store, worker.meaning.known(store)) is worker.meaning.known(store)
 
 
+def test_after_a_change_only_the_changed_product_is_given_to_the_model(shop, store):
+    known = shop.meaning.known(store)
+    first = next(int(id) for id, visibility in zip(known.ids, known.visibility, strict=True) if visibility == 4)
+
+    class Changed(FakeMeaning):
+        def _version(self, store):
+            return "changed"
+
+        def _texts(self, ids, store):
+            return [text + " zzzunique" if id == first else text for id, text in zip(ids, super()._texts(ids, store), strict=True)]
+
+    worker = Magento(shop.db, meaning=Changed)
+    index = worker.meaning.known(store)
+    assert worker.meaning.embedded == 1 and len(index.ids) == len(known.ids)
+    changed = [int(id) for id, old, new in zip(known.ids, known.vectors, index.vectors, strict=True) if (old != new).any()]
+    assert changed == [first]
+    shop.meaning._save(store, shop.meaning.known(store))
+
+
 def test_the_real_model_understands_what_is_asked(magento, store, monkeypatch, tmp_path):
     pytest.importorskip("fastembed")
     monkeypatch.setenv("AI_CACHE", str(tmp_path))
