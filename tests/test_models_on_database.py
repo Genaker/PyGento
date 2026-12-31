@@ -52,6 +52,7 @@ def stored(tables):
 
 @pytest.fixture
 def session(engine):
+    skip_unless_db_reachable(engine)
     with sessionmaker(bind=engine)() as session:
         yield session
 
@@ -145,19 +146,18 @@ def test_an_order_item_address_and_payment_belong_to_their_order(session):
     assert item.order.store.code
 
 
-def test_a_model_writes_and_the_change_is_read_back(engine):
+def test_a_model_writes_and_the_change_is_read_back(session):
     from models.cms import CmsBlock
 
-    with sessionmaker(bind=engine)() as session:
-        try:
-            session.add(CmsBlock(title="PyGento model test", identifier="pygento-model-test", content="<p>text</p>", is_active=1))
-            session.flush()
-            block = session.query(CmsBlock).filter_by(identifier="pygento-model-test").one()
-            block.title = "Changed"
-            session.flush()
-            session.expire_all()
+    try:
+        session.add(CmsBlock(title="PyGento model test", identifier="pygento-model-test", content="<p>text</p>", is_active=1))
+        session.flush()
+        block = session.query(CmsBlock).filter_by(identifier="pygento-model-test").one()
+        block.title = "Changed"
+        session.flush()
+        session.expire_all()
 
-            assert session.query(CmsBlock).filter_by(identifier="pygento-model-test").one().title == "Changed"
-            assert block.block_id > 0
-        finally:
-            session.rollback()
+        assert session.query(CmsBlock).filter_by(identifier="pygento-model-test").one().title == "Changed"
+        assert block.block_id > 0
+    finally:
+        session.rollback()
