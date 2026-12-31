@@ -6,6 +6,7 @@ and nothing leaves it: no keys and no other service.
 
 import glob
 import hashlib
+import json
 import os
 import re
 import tempfile
@@ -95,6 +96,11 @@ class Meaning(Learned):
                 scores[row, places[id]] = -1
                 found[id] = self._best(index, scores[row], size)
         return found
+
+    def everything(self, store, size=6):
+        """id => similar products, for every product of the catalog"""
+        ids = self.known(store).ids.tolist()
+        return {id: some for at in range(0, len(ids), 500) for id, some in self.similar(ids[at : at + 500], store, size).items()}
 
     def find(self, text, store, size=12):
         """The products that answer a text: "something warm for running in winter"."""
@@ -237,14 +243,35 @@ class BoughtTogether(Learned):
         return dict(found)
 
 
+class Indexer:
+    """`python -m pygento.ai` learns every store view; with a folder it also writes what is learned as JSON,
+    for a shop that is not PyGento: Magento itself, Laragento, anything that reads a file."""
+
+    def __init__(self, magento):
+        self.magento = magento
+
+    def run(self, folder=None):
+        for store in self.magento.stores.all():
+            began = time.perf_counter()
+            found = {"similar": self.magento.meaning.everything(store), "bought-together": self.magento.bought_together.known(store)}
+            for name, products in found.items():
+                if folder:
+                    self._write(os.path.join(folder, f"{store['code']}-{name}.json"), products)
+                yield f"{store['code']}: {name} of {len(products)} products"
+            yield f"{store['code']}: {time.perf_counter() - began:.1f} s"
+
+    def _write(self, path, products):
+        """{"14": [12, 13, 8]}: the id of a product and the ids to show with it, the best first"""
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(f"{path}.tmp", "w") as file:
+            json.dump(products, file, separators=(",", ":"))
+        os.replace(f"{path}.tmp", path)
+
+
 if __name__ == "__main__":
-    # the indexer: python -m pygento.ai, after products change or from cron; the shop then only reads what is ready
+    import sys
+
     from pygento import Magento
 
-    shop = Magento.connect()
-    for view in shop.stores.all():
-        for feature in (shop.meaning, shop.bought_together):
-            began = time.perf_counter()
-            learned = feature.known(view)
-            size = len(getattr(learned, "ids", learned))
-            print(f"{view['code']}: {type(feature).__name__} {size} products, {time.perf_counter() - began:.1f} s")
+    for line in Indexer(Magento.connect()).run(*sys.argv[1:2]):
+        print(line)

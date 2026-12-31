@@ -315,6 +315,21 @@ it takes seconds. Without cron the shop notices a changed product within ten min
 A page never waits: while the catalog is learned for the first time the blocks are simply not shown. Magento's
 tables are only read.
 
+### Only the AI indexers, for the shop you already have
+
+The storefront is not needed for this. PyGento can run beside a Magento or Laragento shop only as its AI indexer: it
+reads the database, learns, and writes the answers as files that any shop can show.
+
+```bash
+pip install -r requirements.txt -r requirements-ai.txt
+python -m pygento.ai /var/www/shop/var/ai     # from cron, at night
+```
+
+For every store view it writes `default-similar.json` and `default-bought-together.json`:
+`{"14": [12, 13, 8, 2, 4, 7]}` is the id of a product and the ids of the products to show with it, the best first.
+A file is put in place whole, so the shop never reads half of it. For search by meaning the shop asks the JSON API,
+`/api/meaning?q=`, which can run as a small service of its own.
+
 | Setting | |
 |---|---|
 | `AI_CACHE` | the folder of the index file, the temporary folder of the system without it |
@@ -335,7 +350,7 @@ magento.bought_together.of([bag], store)         # {14: [ids]}, the most frequen
 ```
 
 A model of your own goes in place of ours in one method: `class MyMeaning(Meaning)` with `embed(texts)`, then
-`Magento.connect(meaning=MyMeaning)`. Fifteen tests in `tests/test_ai.py` cover the library, the pages and the API on
+`Magento.connect(meaning=MyMeaning)`. Sixteen tests in `tests/test_ai.py` cover the library, the pages and the API on
 MySQL and Postgres; one of them asks the real model.
 
 ## The first JSON API (`test_fastapi.py`)

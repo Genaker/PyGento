@@ -1,5 +1,6 @@
 """Similar products, search by meaning and products bought together: in the library, on the pages and in the JSON API."""
 
+import json
 import threading
 import time
 
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from pygento import Magento
-from pygento.ai import BoughtTogether, Meaning
+from pygento.ai import BoughtTogether, Indexer, Meaning
 from pygento.storefront.app import create_app
 from pygento.storefront.settings import Settings
 
@@ -110,6 +111,15 @@ def test_the_real_model_understands_what_is_asked(magento, store, monkeypatch, t
     found = names(magento, store, magento.meaning.find("something to carry a laptop to work", store, 3))
     assert any(word in " ".join(found) for word in ("Bag", "Backpack", "Tote")), found
     assert magento.meaning.find("car engine oil", store) == []
+
+
+def test_the_indexer_alone_writes_files_that_any_shop_can_read(shop, store, tmp_path):
+    lines = list(Indexer(shop).run(str(tmp_path)))
+    similar = json.loads((tmp_path / "default-similar.json").read_text())
+    together = json.loads((tmp_path / "default-bought-together.json").read_text())
+    bag = shop.products.id_of(BAG)
+    assert similar[str(bag)] == shop.meaning.similar([bag], store)[bag] and len(similar) == len(shop.meaning.known(store).ids)
+    assert isinstance(together, dict) and any("similar of" in line for line in lines)
 
 
 @pytest.fixture
